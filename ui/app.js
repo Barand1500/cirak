@@ -138,7 +138,7 @@
     var s = state;
     return '<div class="wrap">' + steps(1) +
       '<h1>Şimdi <em>menüne</em> bağlayalım</h1>' +
-      '<p class="lead">Yönetim panelinde <b>Ayarlar → Entegrasyonlar → Vega Şefim</b> bölümünden "Eşleştirme kodu al"a basın.</p>' +
+      '<p class="lead">Yönetim panelinde <b>Ayarlar → Bağlantılar → Vega Şefim</b> bölümünden "Eşleştirme kodu al"a basın.</p>' +
       '<div class="row"><span class="chip">' + I.check + ' Şefim: ' + esc(s.source ? s.source.db : '') + '</span><button class="linkbtn" id="changeSource">değiştir</button></div>' +
       '<form class="card" id="pairForm" style="display:grid;gap:16px">' +
       '<label class="field code"><span>Eşleştirme kodu</span><input id="code" maxlength="9" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX" required /></label>' +
@@ -155,7 +155,7 @@
     var head = s.problem
       ? '<h2>Bir sorun var</h2><p>' + esc(s.problem) + '</p>'
       : '<h2>Her şey yolunda</h2><p>Şefim\'de bir şey değişince menünüz en geç 1 dakikada güncellenir. ' +
-        (s.nextAt && !s.busy ? 'Sonraki kontrol ' + until(s.nextAt) + '.' : '') + '</p>';
+        (s.nextAt && !s.busy ? 'Sonraki kontrol <span id="nextIn">' + until(s.nextAt) + '</span>.' : '') + '</p>';
     var log = (s.log || []).slice(0, 14).map(function (e) {
       return '<li class="' + esc(e.kind) + '"><i></i><span>' + esc(e.text) + '</span><time title="' + esc(new Date(e.at).toLocaleString('tr-TR')) + '">' + clock(e.at) + '</time></li>';
     }).join('');
@@ -172,7 +172,7 @@
       '<div class="stats">' +
       '<div class="stat"><small>Takip edilen ürün</small><b>' + (s.products || 0) + '</b><em>' + (s.filtered ? 'panelde seçilen gruplardan' : 'sistem grupları hariç') + '</em></div>' +
       '<div class="stat"><small>Menü grubu</small><b>' + (s.groups || 0) + '</b><em>Şefim\'de</em></div>' +
-      '<div class="stat"><small>Son değişiklik</small><b style="font-size:18px;padding-top:6px">' + esc(ago(s.lastChangeAt)) + '</b><em>' + esc(s.summary || 'Menü panelinden ayarlanır') + '</em></div>' +
+      '<div class="stat"><small>Son değişiklik</small><b id="lastChange" style="font-size:18px;padding-top:6px">' + esc(ago(s.lastChangeAt)) + '</b><em>' + esc(s.summary || 'Menü panelinden ayarlanır') + '</em></div>' +
       '</div>' +
       '<p class="section-title">Son olaylar</p>' +
       '<div class="card" style="padding:8px 18px">' + (log ? '<ul class="log">' + log + '</ul>' : '<p style="padding:10px 0">Henüz olay yok.</p>') + '</div>' +
@@ -192,6 +192,20 @@
         ? '<button class="btn ghost" data-cancel>Vazgeç</button><button class="btn danger" id="uninstallYes">Evet, kaldır</button>'
         : '<button class="btn danger" id="uninstall">Kaldır</button>') + '</div>' +
       '</div></div>';
+  }
+
+  // Gösterge yalnızca gerçekten bir şey değişince yeniden çizilir; yoksa sadece süre yazıları güncellenir
+  // (eskiden her 2 sn'de tüm sayfa çiziliyordu: kaydırma sıfırlanıyor, tıklamalar kaçıyordu).
+  var lastKey = '';
+  function readyKey(s) {
+    return JSON.stringify([s.problem, s.busy, s.products, s.groups, s.filtered, s.summary, s.autostart, s.source, s.restaurant, s.server, s.device, !!s.nextAt,
+      (s.log || []).slice(0, 14).map(function (e) { return e.at + e.text; }), confirmKey, diagText]);
+  }
+  function updateLive() {
+    var n = document.getElementById('nextIn');
+    if (n && state.nextAt) n.textContent = until(state.nextAt);
+    var c = document.getElementById('lastChange');
+    if (c) c.textContent = ago(state.lastChangeAt);
   }
 
   function render() {
@@ -228,11 +242,19 @@
       bindPair();
       return;
     }
+    var key = readyKey(state);
+    if (view === 'ready' && key === lastKey) {
+      updateLive();
+      return;
+    }
+    lastKey = key;
     var keepScroll = main.scrollTop;
+    var keepWindow = window.scrollY;
     var focus = document.activeElement && document.activeElement.id;
     view = 'ready';
     main.innerHTML = viewReady();
     main.scrollTop = keepScroll;
+    window.scrollTo(0, keepWindow);
     if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
     bindReady();
   }

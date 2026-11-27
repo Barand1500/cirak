@@ -10,7 +10,7 @@
 
 ## Restoranda kurulum (2 dakika)
 
-1. Yönetim paneli → **Ayarlar → Entegrasyonlar → Vega Şefim** → "Çırak'ı indir".
+1. Yönetim paneli → **Ayarlar → Bağlantılar → Vega Şefim** → "Çırak'ı indir".
 2. Şefim'in kurulu olduğu bilgisayarda `Cirak.exe`'ye çift tıklayın.
    Windows "bilinmeyen yayımcı" derse **Ek bilgi → Yine de çalıştır** (exe imzalı değil).
 3. Çırak `C:\VEGA\Sefim\connectionstring.txt` dosyasını kendisi bulur. Bulamazsa dosyayı pencereye sürükleyin.

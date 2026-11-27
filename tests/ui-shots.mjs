@@ -57,6 +57,28 @@ await shoot('2-bagla', async (p) => {
 child.stdin.write('\n');
 await waitFor('STEP');
 await shoot('3-gosterge', (p) => p.waitForSelector('.stats'));
+
+// Gösterge kendini sürekli yeniden çizmemeli: kaydırma ve öğeler yerinde kalmalı
+for (const [tag, w, h, scroller] of [['wide', 1060, 600, 'main'], ['narrow', 400, 700, 'window']]) {
+  const p = await b.newPage({ viewport: { width: w, height: h } });
+  await p.goto(url);
+  await p.waitForSelector('.stats');
+  await p.waitForTimeout(2500);
+  const before = await p.evaluate((sc) => {
+    const el = sc === 'main' ? document.querySelector('main') : document.scrollingElement;
+    el.scrollTop = 400;
+    document.getElementById('autostart').dataset.mark = 'ayni';
+    return el.scrollTop;
+  }, scroller);
+  await p.waitForTimeout(6500);
+  const after = await p.evaluate((sc) => {
+    const el = sc === 'main' ? document.querySelector('main') : document.scrollingElement;
+    return { top: el.scrollTop, same: document.getElementById('autostart')?.dataset.mark === 'ayni', next: document.getElementById('nextIn')?.textContent };
+  }, scroller);
+  console.log('kararlılık', tag, 'kaydırma', before, '→', after.top, 'yeniden çizilmedi', after.same, 'sayaç', after.next);
+  if (before !== after.top || !after.same) errs.push(`kararlılık ${tag}: sayfa kendini yeniledi`);
+  await p.close();
+}
 child.stdin.write('\n');
 await b.close();
 close();
