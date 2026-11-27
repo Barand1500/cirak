@@ -196,6 +196,23 @@ namespace Cirak
             Log(why == null ? "info" : "warn", why ?? "Menü bağlantısı kesildi.");
         }
 
+        /// <summary>
+        /// Kapanırken sunucuya "kapanıyorum" der; panel 3 dakika beklemeden "Çırak kapatıldı" gösterir.
+        /// En çok 3 saniye bekler, internet yoksa sessizce geçer.
+        /// </summary>
+        public void SayBye()
+        {
+            if (!Store.HasToken) return;
+            try
+            {
+                MenuApi.Push(Store.ServerUrl, Store.Token, new Dictionary<string, object> { ["bye"] = true, ["version"] = App.Version }).Wait(3000);
+            }
+            catch
+            {
+                /* çevrimdışı: panel 3 dk sonra kendisi anlar */
+            }
+        }
+
         /// <summary>Hemen bir tur çalıştır (bekleme süresini sıfırlar).</summary>
         public void Kick() => _nextAt = DateTime.MinValue;
 

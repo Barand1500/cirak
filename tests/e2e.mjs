@@ -34,7 +34,7 @@ try {
   assert.deepEqual(tables.group.map((g) => g.i18n.tr.name).sort(), ['Klasik Dürümler', 'Pizzalar', 'İçecekler'].sort());
   const link = tables.sefimLink[0];
   assert.equal(link.device?.length > 0, true, 'cihaz adı kaydedildi');
-  assert.equal(link.bridgeNote, null, 'sorun notu temizlendi');
+  assert.equal(link.bridgeNote, 'Çırak bu bilgisayarda kapatıldı.', 'kapanırken panele haber verildi');
   assert.equal(link.bridgeVersion, '1.0.0', 'testler kendi derlemesinin sürümünü bildirir');
   console.log('menü: ' + names.join(', '));
   console.log('Çırak uçtan uca testi geçti');

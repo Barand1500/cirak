@@ -295,6 +295,7 @@ namespace Cirak.Tests
             Eq(engine.Problem, "", "sorun geçince düzelir");
             True(engine.RecentLog(20).Any(l => l.Text.Contains("Sorun çözüldü")), "günlükte iz kalır");
 
+            engine.SayBye();
             Console.WriteLine("E2E_DONE");
         }
     }

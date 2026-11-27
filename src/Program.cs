@@ -131,6 +131,8 @@ namespace Cirak
                 Installer.Uninstall();
                 Quit();
             }, null);
+            // Windows kapanırken/oturum kapanırken de panele haber ver
+            Microsoft.Win32.SystemEvents.SessionEnding += (_, __) => _engine.SayBye();
             Refresh();
         }
 
@@ -158,6 +160,7 @@ namespace Cirak
 
         void Quit()
         {
+            _engine.SayBye();
             _icon.Visible = false;
             _icon.Dispose();
             ExitThread();
