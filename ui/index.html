@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Çırak</title>
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail">
+        <div class="brand">
+          <img src="/logo.svg" alt="" width="44" height="44" />
+          <div>
+            <b>Çırak</b>
+            <small>Şefim → QR Menü</small>
+          </div>
+        </div>
+        <div class="orb" id="orb" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <span id="orbIcon"></span>
+        </div>
+        <p class="rail-status" id="railStatus">Hazırlanıyor…</p>
+        <p class="rail-sub" id="railSub"></p>
+        <footer class="rail-foot" id="railFoot"></footer>
+      </aside>
+      <main id="main" aria-live="polite"></main>
+    </div>
+    <div class="veil" id="veil" aria-hidden="true">
+      <div>
+        <span class="veil-icon"></span>
+        <b>Bırakın</b>
+        <small>connectionstring.txt</small>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>

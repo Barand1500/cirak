@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Çırak — Vega Şefim'in menüsünü QR menüye taşıyan köprü.
+    .NET Framework 4.8: her Şefim bilgisayarında zaten var; ek kurulum ya da DLL gerekmez (tek exe).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Cirak</AssemblyName>
+    <RootNamespace>Cirak</RootNamespace>
+    <ApplicationIcon>assets\cirak.ico</ApplicationIcon>
+    <ApplicationManifest>assets\app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Product>Çırak</Product>
+    <Company>Güzel Teknoloji</Company>
+    <Description>Vega Şefim menüsünü QR menüye taşır</Description>
+    <Copyright>© Güzel Teknoloji</Copyright>
+    <GenerateAppConfig>false</GenerateAppConfig>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
+    <EmbeddedResource Include="ui\*.*" LogicalName="ui/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets\tray-32.png" LogicalName="assets/tray-32.png" />
+    <EmbeddedResource Include="assets\tray-32-off.png" LogicalName="assets/tray-32-off.png" />
+  </ItemGroup>
+</Project>

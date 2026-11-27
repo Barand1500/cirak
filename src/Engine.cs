@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Cirak
+{
+    /// <summary>
+    /// Çırak'ın kalbi: belirli aralıkla Şefim'i okur; içerik değiştiyse tam görüntüyü, değişmediyse kısa "buradayım" sinyalini gönderir.
+    /// Okuma işlevi dışarıdan verilebilir (testlerde SQL Server olmadan çalışmak için).
+    /// </summary>
+    public sealed class Engine : IDisposable
+    {
+        public sealed class LogEntry
+        {
+            public DateTime At;
+            public string Kind; // ok | info | warn | err
+            public string Text;
+        }
+
+        public readonly Store Store;
+        readonly Func<string, List<string>, Raw> _read;
+        readonly object _gate = new object();
+        readonly List<LogEntry> _log = new List<LogEntry>();
+        readonly SemaphoreSlim _tick = new SemaphoreSlim(1, 1);
+        Timer _timer;
+        DateTime _nextAt = DateTime.MinValue;
+        bool _forceFull = true;
+        int _intervalSec = 60;
+        string _lastProblem = "";
+
+        public DateTime? LastPushAt { get; private set; }
+        public DateTime? LastChangeAt { get; private set; }
+        public string Problem { get; private set; } = "";
+        public string LastSummary { get; private set; } = "";
+        public int Products { get; private set; }
+        public int GroupCount { get; private set; }
+        public bool Busy { get; private set; }
+        public DateTime NextAt => _nextAt;
+
+        /// <summary>Durum değişince (tepsi simgesi için)</summary>
+        public event Action Changed;
+
+        public Engine(Store store, Func<string, List<string>, Raw> read = null)
+        {
+            Store = store;
+            _read = read ?? ((conn, groups) =>
+            {
+                using (var r = new SefimReader(conn)) return r.Read(groups);
+            });
+            LoadLog();
+        }
+
+        public void Start()
+        {
+            _timer = new Timer(_ => { if (DateTime.UtcNow >= _nextAt) _ = TickAsync(); }, null, 1500, 5000);
+        }
+
+        public void Dispose() => _timer?.Dispose();
+
+        // ───────────── günlük ─────────────
+        static string LogPath => Path.Combine(Store.Dir, "gunluk.txt");
+
+        void LoadLog()
+        {
+            try
+            {
+                if (!File.Exists(LogPath)) return;
+                foreach (var line in File.ReadAllLines(LogPath, Encoding.UTF8).Reverse().Take(150))
+                {
+                    var p = line.Split(new[] { '\t' }, 3);
+                    if (p.Length == 3 && DateTime.TryParse(p[0], null, System.Globalization.DateTimeStyles.RoundtripKind, out var at))
+                        _log.Add(new LogEntry { At = at.ToUniversalTime(), Kind = p[1], Text = p[2] });
+                }
+            }
+            catch
+            {
+                /* günlük okunamadı */
+            }
+        }
+
+        public void Log(string kind, string text)
+        {
+            var e = new LogEntry { At = DateTime.UtcNow, Kind = kind, Text = text };
+            lock (_gate)
+            {
+                _log.Insert(0, e);
+                if (_log.Count > 200) _log.RemoveRange(200, _log.Count - 200);
+            }
+            try
+            {
+                Directory.CreateDirectory(Store.Dir);
+                if (File.Exists(LogPath) && new FileInfo(LogPath).Length > 512 * 1024)
+                {
+                    var keep = File.ReadAllLines(LogPath, Encoding.UTF8).Reverse().Take(500).Reverse();
+                    File.WriteAllLines(LogPath, keep, Encoding.UTF8);
+                }
+                File.AppendAllText(LogPath, $"{e.At:o}\t{kind}\t{text.Replace('\n', ' ')}\r\n", Encoding.UTF8);
+            }
+            catch
+            {
+                /* disk dolu vb. */
+            }
+            Changed?.Invoke();
+        }
+
+        public List<LogEntry> RecentLog(int n)
+        {
+            lock (_gate) return _log.Take(n).ToList();
+        }
+
+        // ───────────── kaynak (Şefim) ─────────────
+        static void TestConnection(string conn, out int products)
+        {
+            using (var r = new SefimReader(conn)) products = r.ProductCount();
+        }
+
+        /// <summary>connectionstring.txt bulundu/bırakıldı: dene, sonra kaydet.</summary>
+        public Dictionary<string, object> UseSource(SefimSource.Found f, bool tryConnect = true)
+        {
+            var products = 0;
+            if (tryConnect) TestConnection(f.Conn, out products);
+            Store.Conn = f.Conn;
+            Store.SourcePath = f.Path ?? "";
+            Store.SourceLabel = string.IsNullOrEmpty(f.Path) ? "Sürüklenen dosya" : f.Path;
+            Store.LocalHash = "";
+            Store.Save();
+            _forceFull = true;
+            Log("ok", $"Şefim bulundu: {f.Server} · {f.Database}{(tryConnect ? $" · {products:N0} kayıt" : "")}");
+            Kick();
+            return new Dictionary<string, object> { ["server"] = f.Server, ["database"] = f.Database, ["records"] = products, ["path"] = Store.SourceLabel };
+        }
+
+        public void ForgetSource()
+        {
+            Store.ConnProtected = "";
+            Store.SourcePath = "";
+            Store.SourceLabel = "";
+            Store.Save();
+            Log("info", "Şefim bağlantısı kaldırıldı.");
+        }
+
+        string CurrentConn()
+        {
+            // Otomatik bulunan dosya her seferinde yeniden okunur: Şefim şifresi değişse de çalışmaya devam eder
+            if (!string.IsNullOrEmpty(Store.SourcePath) && File.Exists(Store.SourcePath))
+            {
+                try
+                {
+                    var fresh = SefimSource.FromFile(Store.SourcePath).Conn;
+                    if (fresh != Store.Conn)
+                    {
+                        Store.Conn = fresh;
+                        Store.Save();
+                    }
+                    return fresh;
+                }
+                catch
+                {
+                    /* dosya okunamadıysa kayıtlıyla devam */
+                }
+            }
+            return Store.Conn;
+        }
+
+        // ───────────── menü sunucusu ─────────────
+        public async Task<string> PairAsync(string server, string code)
+        {
+            var url = MenuApi.NormalizeUrl(server);
+            if (url.Length == 0) throw new MenuApi.ApiError(400, "Menü adresini yazın (ör. menu.ornek.com).");
+            var clean = new string((code ?? "").ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+            if (clean.Length != 8) throw new MenuApi.ApiError(400, "Eşleştirme kodu 8 karakter olmalı (ör. K7PQ-4XMB).");
+            var (token, restaurant) = await MenuApi.Pair(url, clean, Environment.MachineName).ConfigureAwait(false);
+            Store.ServerUrl = url;
+            Store.Token = token;
+            Store.Restaurant = restaurant;
+            Store.ServerHash = "";
+            Store.LocalHash = "";
+            Store.Groups = null;
+            Store.SettingsVer = 0;
+            Store.Save();
+            _forceFull = true;
+            Log("ok", $"{(restaurant.Length > 0 ? restaurant : "Menü")} ile eşleşildi.");
+            Kick();
+            return restaurant;
+        }
+
+        public void Unlink(string why = null)
+        {
+            Store.TokenProtected = "";
+            Store.ServerHash = "";
+            Store.Save();
+            Log(why == null ? "info" : "warn", why ?? "Menü bağlantısı kesildi.");
+        }
+
+        /// <summary>Hemen bir tur çalıştır (bekleme süresini sıfırlar).</summary>
+        public void Kick() => _nextAt = DateTime.MinValue;
+
+        public async Task SyncNowAsync()
+        {
+            _forceFull = true;
+            await TickAsync().ConfigureAwait(false);
+        }
+
+        public async Task TickAsync()
+        {
+            if (!await _tick.WaitAsync(0).ConfigureAwait(false)) return;
+            try
+            {
+                if (!Store.HasSource || !Store.HasToken)
+                {
+                    _nextAt = DateTime.UtcNow.AddSeconds(5);
+                    return;
+                }
+                Busy = true;
+                Changed?.Invoke();
+                await RunOnce().ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                Problem = e.Message;
+                Log("err", "Beklenmeyen hata: " + e.Message);
+                _nextAt = DateTime.UtcNow.AddSeconds(60);
+            }
+            finally
+            {
+                Busy = false;
+                _tick.Release();
+                Changed?.Invoke();
+            }
+        }
+
+        async Task RunOnce()
+        {
+            var server = Store.ServerUrl;
+            var token = Store.Token;
+            if (token.Length == 0)
+            {
+                Unlink("Bu bilgisayardaki menü anahtarı okunamadı; yeniden eşleştirin.");
+                return;
+            }
+
+            Raw raw;
+            try
+            {
+                raw = _read(CurrentConn(), Store.Groups);
+            }
+            catch (Exception e)
+            {
+                var msg = SefimSource.Friendly(e);
+                Problem = msg;
+                if (msg != _lastProblem) Log("err", msg);
+                _lastProblem = msg;
+                try
+                {
+                    await MenuApi.Push(server, token, new Dictionary<string, object> { ["problem"] = msg, ["version"] = App.Version }).ConfigureAwait(false);
+                    LastPushAt = DateTime.UtcNow;
+                }
+                catch (MenuApi.ApiError a) when (a.Unlinked)
+                {
+                    Unlink("Menü panelinden bağlantı kesilmiş. Yeniden bağlamak için yeni kod alın.");
+                }
+                catch
+                {
+                    /* sunucuya da ulaşılamıyor */
+                }
+                _nextAt = DateTime.UtcNow.AddSeconds(Math.Min(_intervalSec, 60));
+                return;
+            }
+
+            var snap = SnapshotBuilder.Build(raw);
+            var localHash = SnapshotBuilder.Hash(J.Ser(snap));
+            Products = SnapshotBuilder.CountProducts(snap);
+            GroupCount = raw.Groups.Count(g => !SnapshotBuilder.IsSystemGroup(g.Key));
+            var full = _forceFull || localHash != Store.LocalHash || Store.ServerHash.Length == 0;
+
+            Dictionary<string, object> res;
+            try
+            {
+                res = await MenuApi.Push(server, token, Body(full, snap, Store.ServerHash)).ConfigureAwait(false);
+                if (J.Bool(J.Get(res, "resend")) && !full)
+                {
+                    full = true;
+                    res = await MenuApi.Push(server, token, Body(true, snap, Store.ServerHash)).ConfigureAwait(false);
+                }
+            }
+            catch (MenuApi.ApiError a)
+            {
+                if (a.Unlinked) Unlink("Menü panelinden bağlantı kesilmiş. Yeniden bağlamak için yeni kod alın.");
+                else
+                {
+                    Problem = a.Message;
+                    if (a.Message != _lastProblem) Log("warn", a.Message);
+                    _lastProblem = a.Message;
+                }
+                _nextAt = DateTime.UtcNow.AddSeconds(Math.Min(_intervalSec, 60));
+                return;
+            }
+
+            if (Problem.Length > 0) Log("ok", "Sorun çözüldü, bağlantı yeniden kuruldu.");
+            Problem = "";
+            _lastProblem = "";
+            _forceFull = false;
+            LastPushAt = DateTime.UtcNow;
+            Store.LocalHash = localHash;
+            Store.ServerHash = J.Str(J.Get(res, "hash"));
+            if (full) LastChangeAt = DateTime.UtcNow;
+
+            var cfg = J.D(J.Get(res, "config"));
+            var groups = J.Get(cfg, "groups") == null ? null : J.List(J.Get(cfg, "groups")).Select(J.Str).ToList();
+            var ver = J.Int(J.Get(cfg, "settingsVer"));
+            _intervalSec = Math.Max(30, Math.Min(600, J.Int(J.Get(cfg, "intervalSec")) is var iv && iv > 0 ? iv : 60));
+            var groupsChanged = !SameList(groups, Store.Groups);
+            if (groupsChanged || ver != Store.SettingsVer)
+            {
+                Store.Groups = groups;
+                Store.SettingsVer = ver;
+                if (groupsChanged)
+                {
+                    _forceFull = true; // yeni grupların ürünlerini hemen getir
+                    Log("info", "Panelde grup seçimi değişti; ürünler yeniden okunuyor.");
+                }
+            }
+            Store.Save();
+
+            var applied = J.D(J.Get(res, "applied"));
+            if (applied.Count > 0)
+            {
+                LastSummary = Describe(applied);
+                Log(LastSummary.StartsWith("Değişiklik yok") ? "info" : "ok", "Menü güncellendi: " + LastSummary);
+            }
+            else if (full) Log("info", $"Şefim'den {Products} ürün gönderildi.");
+            var err = J.Str(J.Get(res, "error"));
+            if (err.Length > 0) Log("warn", err);
+
+            _nextAt = DateTime.UtcNow.AddSeconds(_forceFull ? 2 : _intervalSec);
+        }
+
+        static Dictionary<string, object> Body(bool full, Dictionary<string, object> snap, string hash) => full
+            ? new Dictionary<string, object> { ["snapshot"] = snap, ["version"] = App.Version }
+            : new Dictionary<string, object> { ["unchanged"] = true, ["hash"] = hash, ["version"] = App.Version };
+
+        static bool SameList(List<string> a, List<string> b) =>
+            (a == null && b == null) || (a != null && b != null && a.Count == b.Count && !a.Except(b).Any());
+
+        public static string Describe(Dictionary<string, object> s)
+        {
+            var parts = new List<string>();
+            void Add(string key, string label) { var n = J.Int(J.Get(s, key)); if (n > 0) parts.Add($"{n} {label}"); }
+            Add("create", "yeni ürün");
+            Add("price", "fiyat");
+            Add("update", "güncelleme");
+            Add("link", "eşleşme");
+            Add("hide", "gizlendi");
+            Add("show", "geri açıldı");
+            Add("groups", "yeni grup");
+            return parts.Count > 0 ? string.Join(" · ", parts) : "Değişiklik yok, menü Şefim ile aynı";
+        }
+
+        public Dictionary<string, object> Diagnose()
+        {
+            using (var r = new SefimReader(CurrentConn()))
+            {
+                var d = r.Diagnose();
+                d["groups"] = r.Groups().OrderByDescending(g => g.Value).Select(g => (object)new Dictionary<string, object> { ["name"] = g.Key, ["count"] = g.Value, ["system"] = SnapshotBuilder.IsSystemGroup(g.Key) }).ToList();
+                d["app"] = App.Version;
+                return d;
+            }
+        }
+    }
+}

@@ -1,0 +1,33 @@
+# Derleme çıktıları (exe her zaman kaynaktan yeniden üretilir)
+bin/
+obj/
+tests/bin/
+tests/obj/
+*.exe
+*.pdb
+*.dll
+
+# Test çıktıları
+tests/shots/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Node
+node_modules/
+
+# Sistem dosyaları
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Asla girmemesi gerekenler: gerçek Şefim bağlantı bilgisi ve yerel ayarlar
+connectionstring*.txt
+ayarlar.json
+gunluk.txt
+*.log
+.env

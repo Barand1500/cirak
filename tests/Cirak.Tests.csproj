@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Çırak testleri: programın kaynak dosyalarını (Program.cs hariç) derler; SQL Server gerektirmez. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Cirak.Tests</AssemblyName>
+    <RootNamespace>Cirak.Tests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\*.cs" Exclude="..\src\Program.cs" />
+    <Compile Include="*.cs" />
+    <EmbeddedResource Include="..\ui\*.*" LogicalName="ui/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
