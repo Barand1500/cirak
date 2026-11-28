@@ -38,6 +38,7 @@ async function shoot(name, prep) {
     p.on('pageerror', (e) => errs.push(name + ': ' + e.message));
     p.on('console', (m) => m.type() === 'error' && errs.push(name + ': ' + m.text()));
     await p.goto(url);
+    await p.waitForSelector('#splash', { state: 'detached', timeout: 8000 });
     await prep(p);
     await p.waitForTimeout(700);
     await p.screenshot({ path: path.join(shots, `${name}-${tag}.png`), fullPage: tag === 'narrow' });
@@ -45,6 +46,14 @@ async function shoot(name, prep) {
     console.log(name, tag, 'taşma', overflow);
     await p.close();
   }
+}
+// Açılış animasyonu (ortasında)
+{
+  const p = await b.newPage({ viewport: { width: 1060, height: 780 } });
+  await p.goto(url);
+  await p.waitForTimeout(1350);
+  await p.screenshot({ path: path.join(shots, '0-acilis.png') });
+  await p.close();
 }
 await shoot('1-sefim', (p) => p.waitForSelector('#drop'));
 child.stdin.write('\n');
@@ -58,10 +67,29 @@ child.stdin.write('\n');
 await waitFor('STEP');
 await shoot('3-gosterge', (p) => p.waitForSelector('.stats'));
 
+// Kurye yolda (Şimdi gönder) + diğer sekmeler
+{
+  const p = await b.newPage({ viewport: { width: 1060, height: 780 } });
+  p.on('pageerror', (e) => errs.push('sekme: ' + e.message));
+  await p.goto(url);
+  await p.waitForSelector('#splash', { state: 'detached', timeout: 8000 });
+  await p.click('#sync');
+  await p.waitForTimeout(2300);
+  await p.screenshot({ path: path.join(shots, '4-kurye-yolda.png') });
+  await p.waitForTimeout(3500);
+  for (const t of ['olaylar', 'sefim', 'ayarlar']) {
+    await p.click(`.nav [data-go="${t}"]`);
+    await p.waitForTimeout(450);
+    await p.screenshot({ path: path.join(shots, `5-${t}.png`) });
+  }
+  await p.close();
+}
+
 // Gösterge kendini sürekli yeniden çizmemeli: kaydırma ve öğeler yerinde kalmalı
 for (const [tag, w, h, scroller] of [['wide', 1060, 600, 'main'], ['narrow', 400, 700, 'window']]) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   await p.goto(url);
+  await p.waitForSelector('#splash', { state: 'detached', timeout: 8000 });
   await p.waitForSelector('.stats');
   await p.waitForTimeout(2500);
   const before = await p.evaluate((sc) => {

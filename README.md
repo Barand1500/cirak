@@ -58,7 +58,8 @@ Cirak/
   src/LocalServer.cs    127.0.0.1 pencere sunucusu + güvenlik kontrolleri
   src/Store.cs          ayarlar (DPAPI şifreli alanlar)
   src/Installer.cs      %LOCALAPPDATA% kurulumu, kısayollar, Windows ile başlama, kaldırma
-  ui/                   pencere (HTML/CSS/JS, 21st.dev Tangerine paleti)
+  ui/                   pencere: "Rota" tasarımı (harita, kurye, açılış animasyonu); HTML/CSS/JS, kütüphanesiz
+  design/konseptler/    seçim için çizilen 5 taslak (Fiş, Rota, Pas rayı, Sakin, Defter) ve ekran görüntüleri
   tools/make-icons.mjs  ui/logo.svg → assets/cirak.ico + tepsi PNG'leri
   tests/                birim + uçtan uca + ekran görüntüsü testleri
 ```

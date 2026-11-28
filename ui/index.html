@@ -8,25 +8,14 @@
     <link rel="stylesheet" href="/app.css" />
   </head>
   <body>
-    <div class="app">
-      <aside class="rail">
-        <div class="brand">
-          <img src="/logo.svg" alt="" width="44" height="44" />
-          <div>
-            <b>Çırak</b>
-            <small>Şefim → QR Menü</small>
-          </div>
-        </div>
-        <div class="orb" id="orb" aria-hidden="true">
-          <i></i><i></i><i></i>
-          <span id="orbIcon"></span>
-        </div>
-        <p class="rail-status" id="railStatus">Hazırlanıyor…</p>
-        <p class="rail-sub" id="railSub"></p>
-        <footer class="rail-foot" id="railFoot"></footer>
-      </aside>
-      <main id="main" aria-live="polite"></main>
+    <!-- Açılış: logo belirir, yıldızlar saçılır, kurye geçer (app.js çizer, bitince kaldırır) -->
+    <div class="splash" id="splash" aria-hidden="true"></div>
+
+    <div class="app" id="app">
+      <aside class="side" id="side"></aside>
+      <main class="main" id="main" aria-live="polite"></main>
     </div>
+
     <div class="veil" id="veil" aria-hidden="true">
       <div>
         <span class="veil-icon"></span>

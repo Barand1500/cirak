@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>1 · Fiş</title>
+<style>
+:root{--bg:#ece5d8;--paper:#fffcf5;--ink:#2a2622;--muted:#8a8073;--line:#d9cfbf;--tan:#d9572f;--ok:#3f7d4f}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{width:1060px;height:720px;background:radial-gradient(circle at 20% 10%,#f5efe4,transparent 60%),var(--bg);color:var(--ink);font:14px/1.5 'Segoe UI',sans-serif;display:grid;grid-template-columns:300px 1fr;gap:28px;padding:30px 34px;overflow:hidden}
+.mono{font-family:'Cascadia Mono',Consolas,monospace}
+/* sol: fiş */
+.receipt{position:relative;background:var(--paper);padding:26px 24px 34px;box-shadow:0 1px 0 #e6dccb,0 18px 40px -18px rgba(70,50,20,.35);align-self:start;
+ -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 12px repeat-x;transform:rotate(-1deg)}
+.receipt .brand{display:flex;align-items:center;gap:10px;justify-content:center}
+.receipt .brand b{font:700 24px 'Sitka Banner','Sitka',Georgia,serif;letter-spacing:.02em}
+.receipt small{display:block;text-align:center;color:var(--muted);font-size:11px;letter-spacing:.18em;margin-top:4px}
+.hr{border:0;border-top:1.5px dashed var(--line);margin:16px 0}
+.row{display:flex;font-size:13px;margin:7px 0}.row span{flex:1;overflow:hidden;white-space:nowrap}
+.row span::after{content:" ........................................................";color:#cbbfab}
+.row b{font-weight:600}
+.stamp{position:relative;flex:none;margin-left:8px;width:104px;height:104px;border:3px double var(--ok);border-radius:50%;display:grid;place-items:center;text-align:center;color:var(--ok);transform:rotate(-14deg);font:700 12px/1.15 'Bahnschrift',sans-serif;letter-spacing:.08em;opacity:.85;background:rgba(63,125,79,.06)}
+.stamp em{display:block;font-style:normal;font-size:20px;letter-spacing:.02em}
+.total{display:flex;justify-content:space-between;font:700 15px 'Cascadia Mono',monospace}
+.barcode{height:34px;margin-top:16px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 8px,var(--ink) 8px 11px,transparent 11px 12px)}
+.thanks{text-align:center;font:italic 13px 'Sitka Text',Georgia,serif;color:var(--muted);margin-top:10px}
+/* sağ */
+main{display:grid;grid-template-rows:auto auto 1fr;gap:18px;min-width:0}
+.head{display:flex;align-items:end;gap:16px}
+.head h1{margin:0;font:600 34px/1.05 'Sitka Banner','Sitka',Georgia,serif}
+.head h1 i{color:var(--tan)}
+.head p{margin:6px 0 0;color:var(--muted)}
+.btns{margin-left:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:350px;flex:none}
+.btn{white-space:nowrap;height:46px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;font:600 14px 'Segoe UI';display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink)}
+.btn.dark{background:var(--ink);color:#fffcf5}
+.tabs{display:flex;gap:6px;border-bottom:1.5px solid var(--line)}
+.tabs a{padding:10px 16px;font:600 13px 'Bahnschrift';letter-spacing:.08em;color:var(--muted);text-transform:uppercase;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1.5px}
+.tabs a.on{color:var(--ink);border-color:var(--tan)}
+.tickets{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-content:start}
+.t{background:var(--paper);padding:14px 16px 18px;position:relative;box-shadow:0 10px 24px -16px rgba(70,50,20,.4);
+ -webkit-mask:radial-gradient(circle 7px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 7px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.t .no{font:11px 'Cascadia Mono';color:var(--muted);letter-spacing:.1em}
+.t b{display:block;font:600 15px 'Segoe UI';margin-top:6px}
+.t p{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+.t .tag{position:absolute;top:12px;right:12px;font:700 10px 'Bahnschrift';letter-spacing:.1em;padding:3px 7px;border-radius:4px;background:#fbe3d8;color:var(--tan)}
+.t .tag.g{background:#e3efe5;color:var(--ok)}
+.t.wide{grid-column:span 3;display:flex;align-items:center;gap:18px}
+.t.wide .bar{flex:1;height:8px;border-radius:99px;background:#efe6d6;overflow:hidden}.t.wide .bar i{display:block;height:100%;width:80%;background:var(--tan)}
+.note{position:absolute;left:34px;bottom:22px;font:12px 'Cascadia Mono';color:var(--muted)}
+</style></head><body>
+<aside class="receipt">
+ <div class="brand"><svg width="30" height="30" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d9572f"/><path d="M20 35c-4.5 0-7.5-3.2-7.5-7.2 0-3.9 3.1-7 7-7 .9 0 1.7.1 2.5.4C23.6 17 27.4 14 32 14s8.4 3 10 7.2c.8-.3 1.6-.4 2.5-.4 3.9 0 7 3.1 7 7 0 4-3 7.2-7.5 7.2M21 41h22M21 41v6.5c0 1.4 1.1 2.5 2.5 2.5h17c1.4 0 2.5-1.1 2.5-2.5V41" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><b>ÇIRAK</b></div>
+ <small class="mono">ŞEFİM → QR MENÜ</small>
+ <hr class="hr">
+ <div class="mono" style="font-size:12px;color:var(--muted)">KASA-PC · 28.11.2026 · 14:32</div>
+ <div class="mono">
+  <div class="row"><span>Restoran</span><b>Chef</b></div>
+  <div class="row"><span>Şefim</span><b>(local)/sefim</b></div>
+  <div class="row"><span>Takip edilen ürün</span><b>82</b></div>
+  <div class="row"><span>Menü grubu</span><b>9</b></div>
+  <div class="row"><span>Son gönderim</span><b>12 sn</b></div>
+ </div>
+ <hr class="hr">
+ <div class="total"><span>BUGÜN</span><span>5 fiyat · 2 yeni</span></div>
+ <div class="barcode"></div>
+ <div class="thanks">Afiyet olsun, menünüz güncel.</div>
+</aside>
+<main>
+ <div class="head">
+  <div class="stamp"><div>TAMAM<em>✓</em>ÇALIŞIYOR</div></div>
+  <div><h1>Her şey <i>yolunda</i>.</h1><p>Şefim'de bir şey değişince menünüz en geç 1 dakikada güncellenir.</p></div>
+  <div class="btns"><button class="btn">⟳ Şimdi gönder</button><button class="btn dark">Menüyü aç ↗</button></div>
+ </div>
+ <nav class="tabs"><a class="on">Fişler</a><a>Şefim</a><a>Menü</a><a>Ayarlar</a></nav>
+ <section class="tickets">
+  <div class="t wide"><div><div class="no">SONRAKİ KONTROL</div><b>48 saniye sonra</b></div><div class="bar"><i></i></div><div class="mono" style="font-size:12px">00:48</div></div>
+  <div class="t"><span class="tag">FİYAT</span><div class="no">#0142 · 14:31</div><b>Ayran 40 → 45 ₺</b><p>İçecekler</p></div>
+  <div class="t"><span class="tag g">YENİ</span><div class="no">#0141 · 14:31</div><b>Tavuk Dürüm</b><p>Klasik Dürümler · 275 ₺</p></div>
+  <div class="t"><span class="tag g">YENİ</span><div class="no">#0140 · 14:31</div><b>Ramazan Menüsü</b><p>9 ürün · yeni grup</p></div>
+  <div class="t"><span class="tag">FİYAT</span><div class="no">#0139 · 12:05</div><b>Et Dürüm 390 → 420 ₺</b><p>Et Dürümler</p></div>
+  <div class="t"><span class="tag" style="background:#ece6dc;color:#6b6155">GİZLENDİ</span><div class="no">#0138 · 11:40</div><b>Kola</b><p>Şefim'den kaldırıldı</p></div>
+  <div class="t"><span class="tag g">BAĞLANDI</span><div class="no">#0137 · 09:12</div><b>Chef ile eşleşildi</b><p>KASA-PC</p></div>
+  <div class="t"><span class="tag">FİYAT</span><div class="no">#0136 · dün</div><b>Künefe 180 → 195 ₺</b><p>Tatlı</p></div>
+  <div class="t"><span class="tag g">YENİ</span><div class="no">#0135 · dün</div><b>Sıcak İçecekler</b><p>7 ürün · yeni grup</p></div>
+  <div class="t"><span class="tag" style="background:#ece6dc;color:#6b6155">BİLGİ</span><div class="no">#0134 · dün</div><b>Şefim bulundu</b><p>C:\VEGA\Sefim</p></div>
+ </section>
+</main>
+</body></html>
