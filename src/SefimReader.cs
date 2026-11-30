@@ -12,7 +12,7 @@ namespace Cirak
     /// </summary>
     public sealed class SefimReader : IDisposable
     {
-        static readonly string[] Tables = { "Product", "Choice1", "Choice2", "OptionCats", "Options", "ProductTemplate", "ProductTemplatePrice" };
+        static readonly string[] Tables = { "Product", "Choice1", "Choice2", "OptionCats", "Options", "ProductTemplate", "ProductTemplatePrice", "TableGroups" };
         readonly SqlConnection _db;
         Dictionary<string, Dictionary<string, string>> _cols;
 
@@ -109,6 +109,13 @@ namespace Cirak
                 raw.Templates = Rows("SELECT [Id], [Name] FROM [ProductTemplate]")
                     .Select(r => new KeyValuePair<int, string>(J.Int(r[0]), J.Str(r[1]).Trim()))
                     .Where(t => t.Key > 0 && t.Value.Length > 0)
+                    .ToList();
+
+            // Masa grupları (barkod sayfası ve sipariş yönü için): BAHÇE "B-" 24, VIP "PATRON,MÜZİSYEN"
+            if (Col("TableGroups", "Name") != null && Col("TableGroups", "Prefix") != null)
+                raw.Tables = Rows($"SELECT TOP 200 {ColOr("TableGroups", "t", "0", "Id")}, t.[Name], t.[Prefix], {ColOr("TableGroups", "t", "0", "TableCount")} FROM [TableGroups] t")
+                    .Select(r => new TGRow { Id = J.Int(r[0]), Name = J.Str(r[1]).Trim(), Prefix = J.Str(r[2]).Trim(), Count = J.Int(r[3]) })
+                    .Where(t => t.Name.Length > 0)
                     .ToList();
 
             if (wanted.Count == 0) return raw;

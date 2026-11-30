@@ -11,6 +11,7 @@ namespace Cirak
     public sealed class CRow { public int Id; public int ProductId; public int Choice1Id; public string Name = ""; public double Price; public int Order; }
     public sealed class OCat { public string Key = ""; public int ProductId; public string Name = ""; public int Min; public int Max; public int Order; }
     public sealed class ORow { public string Id = ""; public int ProductId; public string CatKey = ""; public string CatName = ""; public string Name = ""; public double Price; public int Order; }
+    public sealed class TGRow { public int Id; public string Name = ""; public string Prefix = ""; public int Count; }
     public sealed class TRow { public int T; public int ProductId; public int C1; public int C2; public double P; }
 
     public sealed class Raw
@@ -23,6 +24,7 @@ namespace Cirak
         public List<OCat> OptionCats = new List<OCat>();
         public List<ORow> Options = new List<ORow>();
         public List<TRow> TemplatePrices = new List<TRow>();
+        public List<TGRow> Tables = new List<TGRow>();
         public List<string> Notes = new List<string>();
         /// <summary>Hangi gruplar okundu (null = varsayılan kural)</summary>
         public List<string> Scope;
@@ -132,6 +134,7 @@ namespace Cirak
                 ["products"] = products,
                 ["notes"] = notes,
                 ["scope"] = raw.Scope,
+                ["tables"] = raw.Tables.OrderBy(t => t.Id).ThenBy(t => t.Name, StringComparer.Ordinal).Select(t => (object)new Dictionary<string, object> { ["id"] = t.Id, ["name"] = t.Name, ["prefix"] = t.Prefix, ["count"] = Math.Max(0, Math.Min(500, t.Count)) }).ToList(),
             };
         }
 

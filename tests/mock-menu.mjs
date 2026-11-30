@@ -39,13 +39,15 @@ export async function startMockMenu() {
   });
 
   // ── bellek içi Prisma (backend/tests/sefim-link.test.mjs ile aynı yaklaşım)
-  const tables = { sefimLink: [], sefimMap: [], group: [], product: [], currency: [{ id: 1, code: 'TRY', isActive: true }], restaurant: [{ id: 1, name: 'Test Dürüm' }] };
+  const tables = { sefimLink: [], sefimMap: [], group: [], product: [], currency: [{ id: 1, code: 'TRY', isActive: true }], restaurant: [{ id: 1, name: 'Test Dürüm' }], sefimOrder: [] };
   let seq = 100;
   const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
   const matches = (row, where = {}) =>
     Object.entries(where).every(([k, v]) => {
       if (k === 'restaurantId_kind_sefimKey') return row.restaurantId === v.restaurantId && row.kind === v.kind && row.sefimKey === v.sefimKey;
+      if (k === 'restaurantId_requestId') return row.restaurantId === v.restaurantId && row.requestId === v.requestId;
       if (v && typeof v === 'object' && 'gt' in v) return row[k] > v.gt;
+      if (v && typeof v === 'object' && !(v instanceof Date) && 'lt' in v) return row[k] < v.lt;
       return row[k] === v;
     });
   const pick = (row, select) => (select ? Object.fromEntries(Object.keys(select).map((k) => [k, row[k]])) : row);
@@ -66,7 +68,8 @@ export async function startMockMenu() {
         if (include?.restaurant) res.restaurant = tables.restaurant[0];
         return res;
       },
-      findMany: async ({ where, select } = {}) => rows.filter((x) => matches(x, where)).map((r) => pick(r, select)),
+      findMany: async ({ where, select, take } = {}) => rows.filter((x) => matches(x, where)).slice(0, take ?? Infinity).map((r) => pick(r, select)),
+      findFirst: async ({ where } = {}) => rows.find((x) => matches(x, where)) || null,
       create: async ({ data }) => {
         const row = { ...defaults(), ...clone(data) };
         if (row.id == null && name !== 'sefimLink') row.id = ++seq;
@@ -102,6 +105,7 @@ export async function startMockMenu() {
     group: model('group'),
     product: model('product', () => ({ isActive: true, optionGroups: [] })),
     currency: model('currency'),
+    sefimOrder: model('sefimOrder'),
   };
   db.$transaction = async (fn) => fn(db);
   globalThis.__db = db;

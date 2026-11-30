@@ -31,6 +31,10 @@ namespace Cirak
         bool _forceFull = true;
         int _intervalSec = 60;
         string _lastProblem = "";
+        readonly Func<string, QrOrder, int> _write;
+        readonly SemaphoreSlim _orderGate = new SemaphoreSlim(1, 1);
+        volatile bool _ordersOn;
+        DateTime _nextOrdersAt = DateTime.MinValue;
 
         public DateTime? LastPushAt { get; private set; }
         public DateTime? LastChangeAt { get; private set; }
@@ -40,13 +44,17 @@ namespace Cirak
         public int GroupCount { get; private set; }
         public bool Busy { get; private set; }
         public DateTime NextAt => _nextAt;
+        /// <summary>Panelde "Siparişleri Şefim'e gönder" açık mı (sunucu her gönderimde söyler)</summary>
+        public bool OrdersOn => _ordersOn;
+        public int OrdersWritten { get; private set; }
 
         /// <summary>Durum değişince (tepsi simgesi için)</summary>
         public event Action Changed;
 
-        public Engine(Store store, Func<string, List<string>, Raw> read = null)
+        public Engine(Store store, Func<string, List<string>, Raw> read = null, Func<string, QrOrder, int> write = null)
         {
             Store = store;
+            _write = write ?? SefimWriter.Write;
             _read = read ?? ((conn, groups) =>
             {
                 using (var r = new SefimReader(conn)) return r.Read(groups);
@@ -56,7 +64,11 @@ namespace Cirak
 
         public void Start()
         {
-            _timer = new Timer(_ => { if (DateTime.UtcNow >= _nextAt) _ = TickAsync(); }, null, 1500, 5000);
+            _timer = new Timer(_ =>
+            {
+                if (DateTime.UtcNow >= _nextAt) _ = TickAsync();
+                if (_ordersOn && DateTime.UtcNow >= _nextOrdersAt) _ = OrdersTickAsync();
+            }, null, 1500, 5000);
         }
 
         public void Dispose() => _timer?.Dispose();
@@ -329,6 +341,9 @@ namespace Cirak
             var cfg = J.D(J.Get(res, "config"));
             var groups = J.Get(cfg, "groups") == null ? null : J.List(J.Get(cfg, "groups")).Select(J.Str).ToList();
             var ver = J.Int(J.Get(cfg, "settingsVer"));
+            var ordersOn = J.Bool(J.Get(cfg, "orders"));
+            if (ordersOn != _ordersOn) Log("info", ordersOn ? "Sipariş yönü açık: QR siparişleri Şefim'e yazılacak." : "Sipariş yönü kapatıldı.");
+            _ordersOn = ordersOn;
             _intervalSec = Math.Max(30, Math.Min(600, J.Int(J.Get(cfg, "intervalSec")) is var iv && iv > 0 ? iv : 60));
             var groupsChanged = !SameList(groups, Store.Groups);
             if (groupsChanged || ver != Store.SettingsVer)
@@ -354,6 +369,79 @@ namespace Cirak
             if (err.Length > 0) Log("warn", err);
 
             _nextAt = DateTime.UtcNow.AddSeconds(_forceFull ? 2 : _intervalSec);
+        }
+
+        // ───────────── sipariş yönü (QR menü → Şefim) ─────────────
+        /// <summary>
+        /// Bekleyen QR siparişlerini alır, Şefim'e yazar, sonucu bildirir. Menü okumasından bağımsız, birkaç saniyede bir çalışır.
+        /// Sonuç bildirilemese de sorun olmaz: sipariş tekrar gelirse Şefim'deki ExtOrderNo onu ikinci kez yazdırmaz.
+        /// </summary>
+        public async Task OrdersTickAsync()
+        {
+            if (!await _orderGate.WaitAsync(0).ConfigureAwait(false)) return;
+            try
+            {
+                _nextOrdersAt = DateTime.UtcNow.AddSeconds(5);
+                if (!Store.HasSource || !Store.HasToken) return;
+                var server = Store.ServerUrl;
+                var token = Store.Token;
+                Dictionary<string, object> res;
+                try
+                {
+                    res = await MenuApi.Orders(server, token).ConfigureAwait(false);
+                }
+                catch (MenuApi.ApiError a) when (a.Status == 404)
+                {
+                    _nextOrdersAt = DateTime.UtcNow.AddMinutes(5); // sunucu eski: sipariş yönü yok
+                    return;
+                }
+                catch
+                {
+                    _nextOrdersAt = DateTime.UtcNow.AddSeconds(20); // internet/sunucu yok; menü döngüsü zaten bildiriyor
+                    return;
+                }
+                var conn = CurrentConn();
+                foreach (var x in J.List(J.Get(res, "orders")))
+                {
+                    var o = QrOrder.From(J.D(x));
+                    var body = new Dictionary<string, object> { ["id"] = o.Id };
+                    try
+                    {
+                        var bill = await Task.Run(() => _write(conn, o)).ConfigureAwait(false);
+                        body["ok"] = true;
+                        body["billId"] = bill;
+                        OrdersWritten++;
+                        Log("ok", $"Sipariş Şefim'e düştü: {o.Table} · {o.Lines.Sum(l => l.Qty)} ürün");
+                    }
+                    catch (SefimWriter.WriteError e)
+                    {
+                        body["ok"] = false;
+                        body["retry"] = e.Retry;
+                        body["error"] = e.Message;
+                        Log(e.Retry ? "warn" : "err", $"Sipariş {o.Table} Şefim'e yazılamadı: {e.Message}");
+                    }
+                    catch (Exception e)
+                    {
+                        body["ok"] = false;
+                        body["retry"] = true;
+                        body["error"] = SefimSource.Friendly(e);
+                        Log("warn", $"Sipariş {o.Table} Şefim'e yazılamadı: {SefimSource.Friendly(e)}");
+                    }
+                    try
+                    {
+                        await MenuApi.OrderResult(server, token, body).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        /* bildirilemedi: sipariş tekrar gelirse Şefim'de zaten var, ikinci kez yazılmaz */
+                    }
+                }
+            }
+            finally
+            {
+                _orderGate.Release();
+                Changed?.Invoke();
+            }
         }
 
         static Dictionary<string, object> Body(bool full, Dictionary<string, object> snap, string hash) => full

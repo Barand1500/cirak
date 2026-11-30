@@ -42,6 +42,7 @@ namespace Cirak.Tests
                 {
                     Builder();
                     Source();
+                    Writer();
                     WindowSecurity().GetAwaiter().GetResult();
                 }
             }
@@ -143,6 +144,29 @@ namespace Cirak.Tests
             Eq(J.Int("  7 "), 7, "nvarchar sıra numarası");
             Eq(Engine.Describe(new Dictionary<string, object> { ["create"] = 2, ["price"] = 1 }), "2 yeni ürün · 1 fiyat", "özet metni");
             Eq(Engine.Describe(new Dictionary<string, object>()), "Değişiklik yok, menü Şefim ile aynı", "boş özet");
+        }
+
+        static void Writer()
+        {
+            Console.WriteLine("Sipariş yazıcı (QR → Şefim)");
+            var o = QrOrder.From(J.Obj("{\"id\":7,\"ext\":\"QR-7\",\"table\":\"S-5\",\"print\":false,\"lines\":[{\"pid\":26,\"name\":\"ET DÜRÜM\",\"c1\":3,\"c2\":-1,\"options\":\"Acılı\",\"price\":350,\"qty\":2,\"comment\":\"\"}]}"));
+            Eq(o.Lines.Count, 1, "sunucudan gelen sipariş okunur");
+            Eq(o.Lines[0].C1, 3, "porsiyon");
+            Eq(o.Print, false, "mutfak fişi ayarı");
+            Eq(SefimWriter.Validate(o), null, "geçerli sipariş");
+            Eq(SefimWriter.Validate(QrOrder.From(J.Obj("{\"id\":7,\"ext\":\"QR-7\",\"table\":\"\",\"lines\":[{\"pid\":1,\"price\":1,\"qty\":1}]}"))), "Şefim masa adı boş.", "masasız sipariş yazılmaz");
+            Eq(SefimWriter.Validate(QrOrder.From(J.Obj("{\"id\":7,\"ext\":\"QR-7\",\"table\":\"S-1\",\"lines\":[{\"pid\":0,\"price\":1,\"qty\":1}]}"))), "Ürünün Şefim numarası yok.", "karşılıksız ürün yazılmaz");
+            Eq(SefimWriter.Validate(QrOrder.From(J.Obj("{\"id\":7,\"ext\":\"X\",\"table\":\"S-1\",\"lines\":[{\"pid\":1,\"price\":1,\"qty\":1}]}"))), "Sipariş numarası geçersiz.", "tekrar koruma numarası şart");
+            var sql = SefimWriter.BuildSql(2);
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(sql, @"INSERT INTO (\w+) \(([^)]*)\) VALUES \((.*)\);"))
+            {
+                var cols = m.Groups[2].Value.Split(',').Length;
+                var vals = System.Text.RegularExpressions.Regex.Replace(m.Groups[3].Value, @"\([^()]*\)", "()").Split(',').Length;
+                Eq(vals, cols, m.Groups[1].Value + ": sütun ve değer sayısı tutar");
+            }
+            True(sql.Contains("@n1") && !sql.Contains("@n2"), "her satır için ayrı parametre");
+            True(sql.Contains("ExtOrderNo = @ext") && sql.Contains("XACT_ABORT ON"), "tek işlem + tekrar koruması");
+            True(!sql.Contains("ET DÜRÜM"), "veri SQL metnine karışmaz (parametre)");
         }
 
         static void Source()
@@ -250,12 +274,18 @@ namespace Cirak.Tests
             var price = 40.0;
             var fail = false;
             var store = new Store();
+            var written = new List<QrOrder>();
             var engine = new Engine(store, (conn, groups) =>
             {
                 if (fail) throw new SefimSource.SourceError("Şefim'in veritabanı hizmetine (SQL Server) ulaşılamadı.");
                 var raw = Sample(price);
                 raw.Scope = groups;
                 return raw;
+            }, (conn, o) =>
+            {
+                if (o.Table == "YOK") throw new SefimWriter.WriteError("Şefim'de böyle bir masa yok.", false);
+                written.Add(o);
+                return 233504;
             });
             store.Conn = SefimSource.Parse("Data Source=(local);Initial Catalog=sefim;User ID=sa;Password=x").Conn;
             store.SourceLabel = "test";
@@ -294,6 +324,17 @@ namespace Cirak.Tests
             await engine.TickAsync();
             Eq(engine.Problem, "", "sorun geçince düzelir");
             True(engine.RecentLog(20).Any(l => l.Text.Contains("Sorun çözüldü")), "günlükte iz kalır");
+
+            True(engine.OrdersOn, "panelde sipariş yönü açık: Çırak bunu öğrendi");
+            await engine.OrdersTickAsync();
+            Eq(written.Count, 1, "bekleyen sipariş Şefim'e yazıldı");
+            Eq(written[0].Table, "S-5", "doğru masa");
+            Eq(written[0].Lines[0].Qty, 2, "adet");
+            Eq(written[0].Lines[0].Comment, "Buzlu", "müşteri notu");
+            Eq(written[0].Ext, "QR-1", "tekrar koruma numarası");
+            True(engine.RecentLog(10).Any(l => l.Text.Contains("düştü")), "günlükte görünür");
+            await engine.OrdersTickAsync();
+            Eq(written.Count, 1, "yazılan sipariş tekrar gelmez");
 
             engine.SayBye();
             Console.WriteLine("E2E_DONE");

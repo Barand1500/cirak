@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Cirak
 {
-    /// <summary>QR menü sunucusu: /api/sefim/pair ve /api/sefim/push.</summary>
+    /// <summary>QR menü sunucusu: /api/sefim/pair, /api/sefim/push, /api/sefim/orders.</summary>
     public sealed class MenuApi
     {
         public sealed class ApiError : Exception
@@ -37,9 +37,13 @@ namespace Cirak
             return uri.GetLeftPart(UriPartial.Authority);
         }
 
-        static async Task<Dictionary<string, object>> Post(string baseUrl, string path, object body, string token)
+        static Task<Dictionary<string, object>> Post(string baseUrl, string path, object body, string token) =>
+            Send(HttpMethod.Post, baseUrl, path, body, token);
+
+        static async Task<Dictionary<string, object>> Send(HttpMethod method, string baseUrl, string path, object body, string token)
         {
-            var req = new HttpRequestMessage(HttpMethod.Post, baseUrl + path) { Content = new StringContent(J.Ser(body), Encoding.UTF8, "application/json") };
+            var req = new HttpRequestMessage(method, baseUrl + path);
+            if (body != null) req.Content = new StringContent(J.Ser(body), Encoding.UTF8, "application/json");
             if (!string.IsNullOrEmpty(token)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             HttpResponseMessage res;
             try
@@ -77,5 +81,12 @@ namespace Cirak
 
         public static Task<Dictionary<string, object>> Push(string baseUrl, string token, Dictionary<string, object> body) =>
             Post(baseUrl, "/api/sefim/push", body, token);
+
+        /// <summary>Şefim'e yazılmayı bekleyen QR siparişleri</summary>
+        public static Task<Dictionary<string, object>> Orders(string baseUrl, string token) =>
+            Send(HttpMethod.Get, baseUrl, "/api/sefim/orders", null, token);
+
+        public static Task<Dictionary<string, object>> OrderResult(string baseUrl, string token, Dictionary<string, object> body) =>
+            Post(baseUrl, "/api/sefim/orders/result", body, token);
     }
 }
