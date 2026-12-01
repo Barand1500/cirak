@@ -35,8 +35,9 @@ try {
   assert.deepEqual(names, ['Ayran', 'Pizza', 'Soğuk Çay', 'Tavuk Döner']);
   assert.equal(tables.product.find((p) => p.i18n.tr.name === 'Ayran').price, 50, 'son fiyat menüde');
   const pizza = tables.product.find((p) => p.i18n.tr.name === 'Pizza');
-  assert.deepEqual(pizza.optionGroups.map((g) => g.name), ['Boy', 'Çeşit', 'Soslar']);
-  assert.equal(pizza.price, 200);
+  assert.deepEqual(pizza.optionGroups.map((g) => g.name), ['Porsiyon', 'Boy', 'Çeşit', 'Soslar']);
+  assert.deepEqual(pizza.optionGroups.slice(1, 3).map((g) => g.parentOptionId), pizza.optionGroups[0].options.map((o) => o.id));
+  assert.equal(pizza.price, 0);
   assert.deepEqual(tables.group.map((g) => g.i18n.tr.name).sort(), ['Klasik Dürümler', 'Pizzalar', 'İçecekler'].sort());
   const link = tables.sefimLink[0];
   assert.equal(link.device?.length > 0, true, 'cihaz adı kaydedildi');

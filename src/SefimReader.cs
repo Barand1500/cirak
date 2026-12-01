@@ -126,7 +126,7 @@ namespace Cirak
             raw.Products = Rows(
                 $"SELECT TOP {SnapshotBuilder.MaxProducts + 1} p.[Id], p.[ProductName], p.[ProductGroup], {ColOr("Product", "p", "0", "Price")}, {ColOr("Product", "p", "0", "VatRate")}, {ColOr("Product", "p", "''", "ProductCode")}, {ColOr("Product", "p", "0", "Order")} FROM [Product] p WHERE {inGroups} ORDER BY p.[Id]",
                 args)
-                .Select(r => new PRow { Id = J.Int(r[0]), Name = J.Str(r[1]), Group = J.Str(r[2]).Trim(), Price = J.Money(r[3]), Vat = J.Money(r[4]), Code = J.Str(r[5]), Order = J.Int(r[6]) })
+                .Select(r => new PRow { Id = J.Int(r[0]), Name = J.Str(r[1]), Group = J.Str(r[2]).Trim(), Price = J.Money(r[3], signed: true), Vat = J.Money(r[4]), Code = J.Str(r[5]), Order = J.Int(r[6]) })
                 .ToList();
 
             // Porsiyonlar
@@ -141,7 +141,7 @@ namespace Cirak
                 raw.Choice2 = Rows(
                     $"SELECT c.[Id], c.[ProductId], c.[Choice1Id], c.[Name], {ColOr("Choice2", "c", "0", "Price")}, {ColOr("Choice2", "c", "0", "Order")} FROM [Choice2] c INNER JOIN [Product] p ON p.[Id] = c.[ProductId] WHERE {inGroups}",
                     args)
-                    .Select(r => new CRow { Id = J.Int(r[0]), ProductId = J.Int(r[1]), Choice1Id = J.Int(r[2]), Name = J.Str(r[3]), Price = J.Money(r[4]), Order = J.Int(r[5]) })
+                    .Select(r => new CRow { Id = J.Int(r[0]), ProductId = J.Int(r[1]), Choice1Id = J.Int(r[2]), Name = J.Str(r[3]), Price = J.Money(r[4], signed: true), Order = J.Int(r[5]) })
                     .Where(c => c.Id > 0 && c.Name.Trim().Length > 0)
                     .ToList();
 
@@ -180,6 +180,7 @@ namespace Cirak
             var name = Col("Options", "Name", "OptionName", "OptionsName", "Option", "Title");
             var price = Col("Options", "Price");
             var catId = Col("Options", "OptionCatId", "OptionCatsId", "OptionCategoryId", "CatId", "CategoryId");
+            var quantitative = Col("Options", "Quantitative");
             var catName = Col("Options", "Category", "CategoryName", "OptionCat", "OptionCategory", "CatName", "GroupName");
             var id = Col("Options", "Id");
             var order = Col("Options", "Order");
@@ -191,7 +192,7 @@ namespace Cirak
             }
             var join = pid != null ? $"p.[Id] = o.{pid}" : $"p.[ProductName] = o.{pname}";
             var rows = Rows(
-                $"SELECT TOP 20000 p.[Id], {(id == null ? "0" : "o." + id)}, o.{name}, {(price == null ? "0" : "o." + price)}, {(catId == null ? "NULL" : "o." + catId)}, {(catName == null ? "NULL" : "o." + catName)}, {(order == null ? "0" : "o." + order)} FROM [Options] o INNER JOIN [Product] p ON {join} WHERE {inGroups}",
+                $"SELECT TOP 20000 p.[Id], {(id == null ? "0" : "o." + id)}, o.{name}, {(price == null ? "0" : "o." + price)}, {(catId == null ? "NULL" : "o." + catId)}, {(catName == null ? "NULL" : "o." + catName)}, {(order == null ? "0" : "o." + order)}, {(quantitative == null ? "0" : "o." + quantitative)} FROM [Options] o INNER JOIN [Product] p ON {join} WHERE {inGroups}",
                 args,
                 60);
             var n = 0;
@@ -201,14 +202,19 @@ namespace Cirak
                 if (optName.Length == 0) continue;
                 var cid = J.Int(r[4]);
                 var cname = J.Str(r[5]).Trim();
-                var key = cid > 0 ? "c" + cid : cname.Length > 0 ? "n" + cname : "all";
+                var productId = J.Int(r[0]);
+                var category = raw.OptionCats.Find(c => c.ProductId == productId &&
+                    (c.Key == "c" + cid || (cname.Length > 0 &&
+                        (c.Key == "c" + cname || string.Equals(c.Name.Trim(), cname, StringComparison.OrdinalIgnoreCase)))));
+                var key = category?.Key ?? (cid > 0 ? "c" + cid : cname.Length > 0 ? "n" + cname : "all");
                 var oid = J.Int(r[1]);
                 raw.Options.Add(new ORow
                 {
-                    ProductId = J.Int(r[0]),
+                    ProductId = productId,
                     Id = oid > 0 ? oid.ToString() : "x" + (++n),
                     Name = optName,
                     Price = J.Money(r[3]),
+                    Quantitative = r[7] is bool flag ? flag : J.Int(r[7]) != 0,
                     CatKey = key,
                     CatName = cname,
                     Order = J.Int(r[6]),

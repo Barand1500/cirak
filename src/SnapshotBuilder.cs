@@ -10,7 +10,7 @@ namespace Cirak
     public sealed class PRow { public int Id; public string Name = ""; public string Group = ""; public double Price; public double Vat; public string Code = ""; public int Order; }
     public sealed class CRow { public int Id; public int ProductId; public int Choice1Id; public string Name = ""; public double Price; public int Order; }
     public sealed class OCat { public string Key = ""; public int ProductId; public string Name = ""; public int Min; public int Max; public int Order; }
-    public sealed class ORow { public string Id = ""; public int ProductId; public string CatKey = ""; public string CatName = ""; public string Name = ""; public double Price; public int Order; }
+    public sealed class ORow { public string Id = ""; public int ProductId; public string CatKey = ""; public string CatName = ""; public bool Quantitative; public string Name = ""; public double Price; public int Order; }
     public sealed class TGRow { public int Id; public string Name = ""; public string Prefix = ""; public int Count; }
     public sealed class TRow { public int T; public int ProductId; public int C1; public int C2; public double P; }
 
@@ -99,7 +99,7 @@ namespace Cirak
                             ["max"] = meta?.Max ?? 0,
                             ["order"] = meta?.Order ?? 0,
                             ["items"] = cat.OrderBy(o => o.Order).ThenBy(o => o.Id, StringComparer.Ordinal)
-                                .Select(o => (object)new Dictionary<string, object> { ["id"] = o.Id, ["name"] = o.Name.Trim(), ["price"] = o.Price, ["order"] = o.Order })
+                                .Select(o => (object)new Dictionary<string, object> { ["id"] = o.Id, ["name"] = o.Name.Trim(), ["price"] = o.Price, ["quantitative"] = o.Quantitative, ["order"] = o.Order })
                                 .ToList(),
                         });
                     }

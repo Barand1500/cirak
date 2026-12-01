@@ -65,7 +65,7 @@ namespace Cirak
         }
 
         /// <summary>Para: 2 haneye yuvarlanmış double (JSON'da "275" ya da "12.5" olarak yazılır).</summary>
-        public static double Money(object v)
+        public static double Money(object v, bool signed = false)
         {
             if (v == null || v is DBNull) return 0;
             double d;
@@ -80,7 +80,7 @@ namespace Cirak
                     double.TryParse(Str(v).Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out d);
                     break;
             }
-            if (double.IsNaN(d) || double.IsInfinity(d) || d < 0) return 0;
+            if (double.IsNaN(d) || double.IsInfinity(d) || (!signed && d < 0)) return 0;
             return Math.Round(d, 2, MidpointRounding.AwayFromZero);
         }
 
