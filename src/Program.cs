@@ -36,7 +36,7 @@ namespace Cirak
                         if (!background)
                         {
                             if (!Installer.IsInstalledCopy && installed != null && Installer.MyVersion > installed)
-                                MessageBox.Show("Çırak kapanamadı. Saatin yanındaki Çırak simgesinden Çıkış yapıp indirilen dosyayı tekrar açın.", "Çırak güncellemesi");
+                                MessageBox.Show("Runner kapanamadı. Saatin yanındaki Runner simgesinden Çıkış yapıp indirilen dosyayı tekrar açın.", "Runner güncellemesi");
                             else App.OpenWindow(Store.Load().Port);
                         }
                         return;
@@ -54,7 +54,7 @@ namespace Cirak
                     }
                     catch
                     {
-                        MessageBox.Show("Çırak kurulumu tamamlanamadı. İndirilen dosyayı tekrar açın.", "Çırak");
+                        MessageBox.Show("Runner kurulumu tamamlanamadı. İndirilen dosyayı tekrar açın.", "Runner");
                         return;
                     }
                 }
@@ -124,11 +124,11 @@ namespace Cirak
             _on = Load("assets/tray-32.png");
             _off = Load("assets/tray-32-off.png");
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Çırak'ı aç", null, (_, __) => App.OpenWindow(_server.Port)).Font = new Font(menu.Font, FontStyle.Bold);
+            menu.Items.Add("Runner'ı aç", null, (_, __) => App.OpenWindow(_server.Port)).Font = new Font(menu.Font, FontStyle.Bold);
             menu.Items.Add("Şimdi gönder", null, (_, __) => _ = _engine.SyncNowAsync());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Çıkış", null, (_, __) => Quit());
-            _icon = new NotifyIcon { Icon = _on, Text = "Çırak", ContextMenuStrip = menu, Visible = true };
+            _icon = new NotifyIcon { Icon = _on, Text = "Runner", ContextMenuStrip = menu, Visible = true };
             _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) App.OpenWindow(_server.Port); };
             _engine.Changed += () => _ui.Post(_ => Refresh(), null);
             server.OnQuit = () => _ui.Post(_ => Quit(), null);
@@ -154,12 +154,12 @@ namespace Cirak
             var st = _engine.Store;
             var problem = !st.HasSource ? "Şefim seçilmedi" : !st.HasToken ? "Menüye bağlı değil" : _engine.Problem;
             _icon.Icon = problem.Length == 0 ? _on : _off;
-            var text = problem.Length == 0 ? $"Çırak · {(st.Restaurant.Length > 0 ? st.Restaurant : "çalışıyor")}" : "Çırak · " + problem;
+            var text = problem.Length == 0 ? $"Runner · {(st.Restaurant.Length > 0 ? st.Restaurant : "çalışıyor")}" : "Runner · " + problem;
             _icon.Text = text.Length > 63 ? text.Substring(0, 60) + "…" : text;
             if (problem.Length > 0 && st.HasSource && st.HasToken && problem != _warned)
             {
                 _warned = problem;
-                _icon.ShowBalloonTip(8000, "Çırak", problem, ToolTipIcon.Warning);
+                _icon.ShowBalloonTip(8000, "Runner", problem, ToolTipIcon.Warning);
             }
             if (problem.Length == 0) _warned = "";
         }

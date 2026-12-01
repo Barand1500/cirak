@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Çırak — Vega Şefim'in menüsünü QR menüye taşıyan köprü.
+    Runner — Vega Şefim'in menüsünü QR menüye taşıyan köprü.
     .NET Framework 4.8: her Şefim bilgisayarında zaten var; ek kurulum ya da DLL gerekmez (tek exe).
   -->
   <PropertyGroup>
@@ -13,10 +13,10 @@
     <RootNamespace>Cirak</RootNamespace>
     <ApplicationIcon>assets\cirak.ico</ApplicationIcon>
     <ApplicationManifest>assets\app.manifest</ApplicationManifest>
-    <Version>1.3.1</Version>
-    <FileVersion>1.3.1.0</FileVersion>
-    <AssemblyVersion>1.3.1.0</AssemblyVersion>
-    <Product>Çırak</Product>
+    <Version>1.3.2</Version>
+    <FileVersion>1.3.2.0</FileVersion>
+    <AssemblyVersion>1.3.2.0</AssemblyVersion>
+    <Product>Runner</Product>
     <Company>Güzel Teknoloji</Company>
     <Description>Vega Şefim menüsünü QR menüye taşır</Description>
     <Copyright>© Güzel Teknoloji</Copyright>

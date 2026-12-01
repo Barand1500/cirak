@@ -59,16 +59,24 @@ namespace Cirak
             {
                 if (File.Exists(pending)) File.Delete(pending);
             }
-            Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Çırak.lnk"));
-            Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Çırak.lnk"));
+            foreach (var folder in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.DesktopDirectory })
+            {
+                var directory = Environment.GetFolderPath(folder);
+                if (Shortcut(Path.Combine(directory, "Runner.lnk")))
+                {
+                    try { File.Delete(Path.Combine(directory, "Çırak.lnk")); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
         }
 
-        static void Shortcut(string path)
+        static bool Shortcut(string path)
         {
             try
             {
                 var t = Type.GetTypeFromProgID("WScript.Shell");
-                if (t == null) return;
+                if (t == null) return false;
                 var shell = Activator.CreateInstance(t);
                 var lnk = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
                 var lt = lnk.GetType();
@@ -76,12 +84,13 @@ namespace Cirak
                 lt.InvokeMember("Arguments", BindingFlags.SetProperty, null, lnk, new object[] { "--open" });
                 lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { Store.Dir });
                 lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { InstalledExe + ",0" });
-                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "Çırak — Şefim menüsünü QR menüye taşır" });
+                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "Runner — Şefim menüsünü QR menüye taşır" });
                 lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
+                return true;
             }
             catch
             {
-                /* kısayol olmadan da çalışır */
+                return false;
             }
         }
 
@@ -106,8 +115,8 @@ namespace Cirak
             try { SetAutostart(false); } catch { }
             foreach (var p in new[]
             {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Çırak.lnk"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Çırak.lnk"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Runner.lnk"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Runner.lnk"),
             })
                 try { if (File.Exists(p)) File.Delete(p); } catch { }
             try

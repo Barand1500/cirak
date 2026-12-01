@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32;
 
 namespace Cirak
 {
@@ -24,28 +28,134 @@ namespace Cirak
             public SourceError(string message) : base(message) { }
         }
 
-        /// <summary>Şefim her bilgisayarda aynı yere kurulur: X:\VEGA\Sefim\connectionstring.txt</summary>
-        public static IEnumerable<string> Candidates()
+        static readonly string[] ApplicationNames = { "Sefim", "?efim", "VegaSefim", "Vega?efim", "Vega Sefim", "Vega ?efim" };
+        const string ConnectionFile = "connectionstring.txt";
+
+        static bool IsSefimName(string name)
         {
-            foreach (var drive in new[] { "C", "D", "E", "F" })
-                yield return $@"{drive}:\VEGA\Sefim\connectionstring.txt";
+            var normalized = (name ?? "").Trim().Replace(" ", "").Replace('?', 'S').Replace('?', 's');
+            return normalized.Equals("Sefim", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("VegaSefim", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static Found AutoDetect()
+        static string RunningDirectory(Process process)
         {
-            foreach (var path in Candidates())
+            try { return Path.GetDirectoryName(process.MainModule.FileName); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException || ex is NotSupportedException)
             {
-                try
+                return null;
+            }
+        }
+
+        static List<string> RegisteredDirectories(RegistryHive hive, RegistryView view)
+        {
+            var directories = new List<string>();
+            try
+            {
+                using (var root = RegistryKey.OpenBaseKey(hive, view))
                 {
-                    if (File.Exists(path)) return FromFile(path);
-                }
-                catch
-                {
-                    /* sonraki aday */
+                    using (var paths = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"))
+                    if (paths != null)
+                        foreach (var name in ApplicationNames)
+                            using (var app = paths.OpenSubKey(name + ".exe"))
+                                if (app?.GetValue("") is string exe)
+                                    directories.Add(Path.GetDirectoryName(exe.Trim().Trim('"')));
+                    using (var installed = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                    if (installed != null)
+                        foreach (var name in installed.GetSubKeyNames())
+                            using (var app = installed.OpenSubKey(name))
+                                if (app?.GetValue("DisplayName") is string label && IsSefimName(label) &&
+                                    app.GetValue("InstallLocation") is string directory)
+                                    directories.Add(directory);
                 }
             }
-            return null;
+            catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException ||
+                                       ex is IOException || ex is ArgumentException)
+            {
+                // Windows records can be absent, inaccessible or malformed.
+            }
+            return directories;
         }
+
+        static List<string> ShortcutDirectories()
+        {
+            var directories = new List<string>();
+            var shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) return directories;
+
+            object shell = null;
+            try
+            {
+                shell = Activator.CreateInstance(shellType);
+                foreach (var site in new[] { Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms })
+                {
+                    var directory = Environment.GetFolderPath(site);
+                    if (!Directory.Exists(directory)) continue;
+                    string[] shortcuts;
+                    try { shortcuts = Directory.GetFiles(directory, "*.lnk", SearchOption.AllDirectories); }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { continue; }
+                    foreach (var path in shortcuts.Where(p => IsSefimName(Path.GetFileNameWithoutExtension(p))))
+                    {
+                        object shortcut = null;
+                        try
+                        {
+                            shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
+                            var target = shortcut.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, shortcut, null) as string;
+                            if (!string.IsNullOrWhiteSpace(target)) directories.Add(Path.GetDirectoryName(target));
+                        }
+                        catch (Exception ex) when (ex is COMException || ex is TargetInvocationException || ex is ArgumentException) { }
+                        finally { if (shortcut != null && Marshal.IsComObject(shortcut)) Marshal.ReleaseComObject(shortcut); }
+                    }
+                }
+            }
+            catch (COMException) { }
+            finally { if (shell != null && Marshal.IsComObject(shell)) Marshal.ReleaseComObject(shell); }
+            return directories;
+        }
+
+        static IEnumerable<string> WindowsDirectories()
+        {
+            foreach (var name in ApplicationNames)
+                foreach (var process in Process.GetProcessesByName(name))
+                    using (process)
+                        yield return RunningDirectory(process);
+
+            foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
+                foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+                    foreach (var directory in RegisteredDirectories(hive, view))
+                        yield return directory;
+
+            foreach (var directory in ShortcutDirectories())
+                yield return directory;
+
+            foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed))
+                yield return Path.Combine(drive.Name, "VEGA", "Sefim");
+        }
+
+        public static IEnumerable<Found> DetectSources(IEnumerable<string> directories)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var directory in directories)
+            {
+                if (string.IsNullOrWhiteSpace(directory)) continue;
+                Found source = null;
+                try
+                {
+                    var folder = Environment.ExpandEnvironmentVariables(directory.Trim().Trim('"'));
+                    if (!Path.IsPathRooted(folder) || folder.StartsWith(@"\\")) continue;
+                    var path = Path.Combine(Path.GetFullPath(folder), ConnectionFile);
+                    if (seen.Add(path) && File.Exists(path)) source = FromFile(path);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                                           ex is ArgumentException || ex is SourceError)
+                {
+                    // Continue with the next installation.
+                }
+                if (source != null) yield return source;
+            }
+        }
+
+        public static IEnumerable<Found> DetectSources() => DetectSources(WindowsDirectories());
 
         public static Found FromFile(string path)
         {

@@ -1,4 +1,4 @@
-// Çırak penceresi — "Rota" tasarımı.
+// Runner penceresi — "Rota" tasarımı.
 // Sunucu: aynı exe içindeki LocalServer (yalnızca 127.0.0.1). Ekran bir kez kurulur, sonra yalnızca değişen yerler güncellenir
 // (kurye animasyonu kesilmez, kaydırma ve tıklamalar kaçmaz).
 (function () {
@@ -180,7 +180,7 @@
       '<circle class="hub-ring" cx="450" cy="172" r="30" fill="none" stroke="#e0643a" stroke-width="3"/>' +
       '<circle cx="450" cy="172" r="30" fill="#e0643a" stroke="#fffaf2" stroke-width="4"/>' +
       '<g transform="translate(431 153) scale(.6)">' + HAT + '</g>' +
-      '<text x="450" y="118" text-anchor="middle" font-size="15" font-weight="600" fill="#1d3b34">Çırak</text>' +
+      '<text x="450" y="118" text-anchor="middle" font-size="15" font-weight="600" fill="#1d3b34">Runner</text>' +
       '<text id="mCirak" x="450" y="134" text-anchor="middle" font-size="11.5" fill="#6f7f78"></text>' +
       '<ellipse cx="790" cy="186" rx="26" ry="5" fill="#1d3b34" opacity=".12"/>' +
       '<g transform="translate(770 104)"><rect width="40" height="76" rx="9" fill="#1d3b34"/><rect x="4" y="8" width="32" height="60" rx="5" fill="#fffaf2"/><rect x="16" y="3" width="8" height="2" rx="1" fill="#45594f"/>' + qr +
@@ -261,7 +261,7 @@
     void p.getBBox();
     p.classList.add('is-on');
   }
-  /** Teslimat: Çırak'tan menüye götür (tam tur: Şefim'den başla). */
+  /** Teslimat: Runner'dan menüye götür (tam tur: Şefim'den başla). */
   function trip(full, text) {
     if (C.busy || !document.getElementById('courier')) return Promise.resolve();
     C.busy = true;
@@ -281,7 +281,7 @@
       return fade(true);
     }).then(function () { C.busy = false; });
   }
-  /** Değişiklik yoksa: Şefim'den Çırak'a küçük bir "baktım" noktası koşar. */
+  /** Değişiklik yoksa: Şefim'den Runner'a küçük bir "baktım" noktası koşar. */
   function ping() {
     var dot = document.getElementById('ping');
     var p = segEl('A');
@@ -308,7 +308,7 @@
       stars += '<span class="star" style="--x:' + Math.cos(a) * d + 'px;--y:' + Math.sin(a) * d + 'px;--s:' + (0.6 + Math.random() * 0.9).toFixed(2) + ';animation-delay:' + (0.55 + Math.random() * 0.25).toFixed(2) + 's">' + STAR + '</span>';
     }
     el.innerHTML = '<div class="road"></div><svg class="rider" viewBox="-80 -80 150 90"><g class="courier is-riding">' + courierSvg() + '</g></svg>' +
-      '<div class="center">' + stars + '<div class="badge">' + LOGO + '</div><div class="name">Çırak</div><div class="tag">Şefim → QR Menü</div></div>';
+      '<div class="center">' + stars + '<div class="badge">' + LOGO + '</div><div class="name">Runner</div><div class="tag">Şefim → QR Menü</div></div>';
     var finish = function () {
       if (el.classList.contains('is-out')) return;
       $('#app').classList.add('is-on');
@@ -340,7 +340,7 @@
     sideSetup(step);
     var title = step === 'source' ? 'Önce <em>Şefim</em>\'i bulalım.' : 'Şimdi <em>menüne</em> bağlayalım.';
     var lead = step === 'source'
-      ? 'Çırak, Şefim\'in veritabanını yalnızca okur. Hiçbir şeyi değiştirmez, adisyonu yavaşlatmaz.'
+      ? 'Menü eşitlemesi Şefim verilerini okur. Sipariş aktarımı açıksa Runner QR siparişlerini adisyona yazar.'
       : 'Yönetim panelinde Ayarlar → Bağlantılar → Vega Şefim bölümünden "Eşleştirme kodu al"a basın.';
     main.innerHTML = '<div class="view"><div class="top"><h1>' + title + '</h1></div><p class="lead">' + lead + '</p>' +
       '<div class="map is-off" id="map"><span class="eta">' + (step === 'source' ? 'ADIM 1 / 2' : 'ADIM 2 / 2') + '</span>' + mapSvg() + '</div>' +
@@ -369,9 +369,9 @@
     var b = $('#stepBody');
     if (!b) return;
     b.innerHTML = searching
-      ? '<div class="searching">' + I.load + '<div><h3>C:\\VEGA\\Sefim aranıyor…</h3><p>Şefim her bilgisayarda aynı yere kurulur.</p></div></div>'
+      ? '<div class="searching">' + I.load + '<div><h3>Şefim Windows\'ta aranıyor…</h3><p>Çalışan uygulama ve kurulum kayıtları ve Başlat menüsü kontrol ediliyor.</p></div></div>'
       : '<label class="drop" id="drop" tabindex="0"><span class="file">' + I.file + '</span><b>connectionstring.txt dosyasını buraya sürükleyin</b>' +
-        '<small>Dosya <code>C:\\VEGA\\Sefim</code> klasöründe. Ya da tıklayıp seçin.</small><input type="file" id="pick" accept=".txt,text/plain" hidden /></label>' +
+        '<small>Şefim klasöründeki <code>connectionstring.txt</code> dosyasını sürükleyin veya tıklayıp seçin.</small><input type="file" id="pick" accept=".txt,text/plain" hidden /></label>' +
         (error ? '<div class="msg warn" style="margin-top:12px">' + I.warn + '<span>' + esc(error) + '</span></div>' : '') +
         '<div class="row" style="margin-top:12px"><button class="btn" type="button" data-act="search">' + I.search + ' Tekrar ara</button></div>';
     var pick = $('#pick');
@@ -426,7 +426,7 @@
       '</div>' +
       '<section class="panel"><div class="panel-head"><h2>Son taşınanlar</h2><button class="linkbtn" type="button" data-go="olaylar">Tümü →</button></div><ul class="feed" id="dFeed"></ul></section>' +
       '</section>' +
-      '<section class="view" id="tab-olaylar" hidden><div class="top"><h1>Olaylar</h1></div><p class="lead">Çırak\'ın yaptığı her şey, en yenisi üstte.</p><section class="panel" id="oList"></section></section>' +
+      '<section class="view" id="tab-olaylar" hidden><div class="top"><h1>Olaylar</h1></div><p class="lead">Runner\'ın yaptığı her şey, en yenisi üstte.</p><section class="panel" id="oList"></section></section>' +
       '<section class="view" id="tab-sefim" hidden><div class="top"><h1>Şefim</h1></div>' +
       '<div class="source-card"><svg class="shop" viewBox="-4 0 96 90">' + shopSvg() + '</svg><div><h2 id="srcDb"></h2><p id="srcLabel"></p></div></div>' +
       '<div class="list">' +
@@ -435,9 +435,9 @@
       '<div class="set"><span class="ic">' + I.search + '</span><div><b>Teşhis</b><small>Hangi Şefim tabloları ve sütunları bulundu. Ürün bilgisi ve şifre içermez; destek için kopyalayın.</small></div><div class="btns" id="diagBtns"></div></div>' +
       '</div><pre class="diag" id="diagOut" hidden></pre></section>' +
       '<section class="view" id="tab-ayarlar" hidden><div class="top"><h1>Ayarlar</h1></div><div class="list">' +
-      '<div class="set"><span class="ic">' + I.power + '</span><div><b>Windows açılınca başlat</b><small>Kapalıysa bilgisayar her açıldığında Çırak\'ı elle açmanız gerekir.</small></div><button class="switch" type="button" id="autostart" role="switch" data-act="autostart" aria-label="Windows açılınca başlat"></button></div>' +
+      '<div class="set"><span class="ic">' + I.power + '</span><div><b>Windows açılınca başlat</b><small>Kapalıysa bilgisayar her açıldığında Runner\'ı elle açmanız gerekir.</small></div><button class="switch" type="button" id="autostart" role="switch" data-act="autostart" aria-label="Windows açılınca başlat"></button></div>' +
       '<div class="set"><span class="ic">' + I.link + '</span><div><b>Menü bağlantısı</b><small id="aMenu"></small></div><div class="btns" id="unlinkBtns"></div></div>' +
-      '<div class="set"><span class="ic">' + I.trash + '</span><div><b>Çırak\'ı kaldır</b><small>Bu bilgisayardan siler. Menünüz olduğu gibi kalır.</small></div><div class="btns" id="uninstallBtns"></div></div>' +
+      '<div class="set"><span class="ic">' + I.trash + '</span><div><b>Runner\'ı kaldır</b><small>Bu bilgisayardan siler. Menünüz olduğu gibi kalır.</small></div><div class="btns" id="uninstallBtns"></div></div>' +
       '<div class="set"><span class="ic">' + I.box + '</span><div><b>Sürüm</b><small id="aVer"></small></div></div>' +
       '</div></section>';
     park();
@@ -501,7 +501,7 @@
     $('#srcLabel').textContent = s.source ? s.source.label + (s.source.auto ? ' · her seferinde yeniden okunur' : '') : '';
     $('#autostart').setAttribute('aria-checked', s.autostart ? 'true' : 'false');
     $('#aMenu').textContent = (s.restaurant ? s.restaurant + ' · ' : '') + s.server;
-    $('#aVer').textContent = 'Çırak ' + s.version + ' · günlük: %LOCALAPPDATA%\\Cirak\\gunluk.txt';
+    $('#aVer').textContent = 'Runner ' + s.version + ' · günlük: %LOCALAPPDATA%\\Cirak\\gunluk.txt';
 
     var log = s.log || [];
     var key = log.length + '|' + (log[0] ? log[0].at + log[0].text : '');
@@ -576,7 +576,7 @@
     }).catch(function () {
       if (mode === 'ready') {
         var p = $('#dPill');
-        if (p) { p.className = 'pill is-warn'; p.lastChild.textContent = 'Çırak kapalı'; }
+        if (p) { p.className = 'pill is-warn'; p.lastChild.textContent = 'Runner kapalı'; }
       }
     });
   }
@@ -660,7 +660,7 @@
       call('POST', '/api/unlink').then(function () { toast('Bağlantı kesildi. Panelden de bağlantıyı kesmeyi unutmayın.'); mode = ''; return refresh(); });
     } else if (act === 'uninstallYes') {
       call('POST', '/api/uninstall').then(function () {
-        main.innerHTML = '<div class="view"><div class="top"><h1>Çırak <em>kaldırıldı</em>.</h1></div><p class="lead">Bu pencereyi kapatabilirsiniz. Menünüz olduğu gibi duruyor.</p></div>';
+        main.innerHTML = '<div class="view"><div class="top"><h1>Runner <em>kaldırıldı</em>.</h1></div><p class="lead">Bu pencereyi kapatabilirsiniz. Menünüz olduğu gibi duruyor.</p></div>';
         clearInterval(timer);
       });
     } else if (act === 'diag') {

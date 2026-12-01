@@ -175,6 +175,17 @@ namespace Cirak.Tests
         static void Source()
         {
             Console.WriteLine("connectionstring.txt");
+            var customRoot = Path.Combine(Store.Dir, "discovery-check");
+            var invalid = Path.Combine(customRoot, "broken");
+            var custom = Path.Combine(customRoot, "POS", "Sefim");
+            Directory.CreateDirectory(invalid);
+            Directory.CreateDirectory(custom);
+            File.WriteAllText(Path.Combine(invalid, "connectionstring.txt"), "invalid");
+            File.WriteAllText(Path.Combine(custom, "connectionstring.txt"), "Server=pos-test;Database=sefim;Integrated Security=true;");
+            var found = SefimSource.DetectSources(new[] { invalid, custom, custom }).ToArray();
+            Eq(found.Length, 1, "invalid and duplicate source skipped");
+            Eq(found[0].Server, "pos-test", "custom installation source found");
+
             var line = "Data Source=(local);Initial Catalog=sefim;Persist Security Info=True;User ID=sa;Password=Gizli123!;";
             var f = SefimSource.Parse(line);
             Eq(f.Server, "(local)", "sunucu");
@@ -214,7 +225,7 @@ namespace Cirak.Tests
             {
                 var page = await http.GetAsync($"http://127.0.0.1:{port}/");
                 Eq((int)page.StatusCode, 200, "pencere açılır");
-                True((await page.Content.ReadAsStringAsync()).Contains("Çırak"), "arayüz gömülü");
+                True((await page.Content.ReadAsStringAsync()).Contains("<title>Runner</title>"), "Runner title");
                 True(page.Headers.GetValues("Content-Security-Policy").First().Contains("frame-ancestors 'none'"), "başka siteye gömülemez");
 
                 var state = J.Obj(await http.GetStringAsync($"http://127.0.0.1:{port}/api/state"));

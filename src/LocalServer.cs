@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 namespace Cirak
 {
     /// <summary>
-    /// Çırak'ın penceresi: yalnızca 127.0.0.1'de çalışan küçük bir web sunucusu (arayüz exe'nin içinde gömülü).
+    /// Runner'ın penceresi: yalnızca 127.0.0.1'de çalışan küçük bir web sunucusu (arayüz exe'nin içinde gömülü).
     /// Güvenlik: Host başlığı 127.0.0.1/localhost olmalı (DNS rebinding'e karşı), başka sitelerden gelen
     /// istekler Origin ile reddedilir, işlem yapan uçlar özel "X-Cirak" başlığı ister (tarayıcı başka siteye bunu göndertemez).
     /// </summary>
@@ -47,7 +47,7 @@ namespace Cirak
                     /* port dolu */
                 }
             }
-            if (_listener == null) throw new InvalidOperationException("Çırak penceresi için boş port bulunamadı.");
+            if (_listener == null) throw new InvalidOperationException("Runner penceresi için boş port bulunamadı.");
             new Thread(Accept) { IsBackground = true, Name = "cirak-http" }.Start();
         }
 
@@ -154,7 +154,7 @@ namespace Cirak
                     var api = r.Path.StartsWith("/api/", StringComparison.Ordinal);
                     if (!Trusted(r, api && r.Method != "GET"))
                     {
-                        Write(s, 403, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Bu sayfa yalnızca Çırak penceresinden açılabilir."));
+                        Write(s, 403, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Bu sayfa yalnızca Runner penceresinden açılabilir."));
                         return;
                     }
                     if (api) Api(r, s).GetAwaiter().GetResult();
@@ -232,12 +232,22 @@ namespace Cirak
                         return;
                     case "POST /api/source/auto":
                     {
-                        var f = SefimSource.AutoDetect();
-                        // Bulunamaması hata değil: pencere sürükle-bırak alanını gösterir
-                        if (f == null) { Json(s, new Dictionary<string, object> { ["found"] = false, ["message"] = "Şefim bu bilgisayarda bulunamadı (C:\\VEGA\\Sefim). connectionstring.txt dosyasını pencereye sürükleyin." }); return; }
-                        var used = _engine.UseSource(f);
-                        used["found"] = true;
-                        Json(s, used);
+                        System.Data.SqlClient.SqlException connectionError = null;
+                        foreach (var source in SefimSource.DetectSources())
+                        {
+                            Dictionary<string, object> used;
+                            try { used = _engine.UseSource(source); }
+                            catch (System.Data.SqlClient.SqlException ex)
+                            {
+                                if (connectionError == null) connectionError = ex;
+                                continue;
+                            }
+                            used["found"] = true;
+                            Json(s, used);
+                            return;
+                        }
+                        if (connectionError != null) throw connectionError;
+                        Json(s, new Dictionary<string, object> { ["found"] = false, ["message"] = "Şefim bu bilgisayarda bulunamadı. connectionstring.txt dosyasını pencereye sürükleyin." });
                         return;
                     }
                     case "POST /api/source/text":
