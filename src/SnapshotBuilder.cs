@@ -54,6 +54,19 @@ namespace Cirak
         static Dictionary<string, object> Item(int id, string name, double price, int order) =>
             new Dictionary<string, object> { ["id"] = id, ["name"] = name, ["price"] = price, ["order"] = order };
 
+        static readonly System.Globalization.CompareInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
+
+        public static OCat FindOptionCategory(IEnumerable<OCat> categories, int id, string name)
+        {
+            var key = id > 0 ? "c" + id : "";
+            var match = categories.FirstOrDefault(c => c.Key == key);
+            if (match != null || string.IsNullOrWhiteSpace(name)) return match;
+            return categories.FirstOrDefault(c =>
+                c.Key == "c" + name ||
+                Turkish.Compare(c.Name.Trim(), name, System.Globalization.CompareOptions.IgnoreCase) == 0 ||
+                string.Equals(c.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        }
+
         public static Dictionary<string, object> Build(Raw raw)
         {
             var c1ByProduct = raw.Choice1.GroupBy(c => c.ProductId).ToDictionary(g => g.Key, g => g.OrderBy(c => c.Order).ThenBy(c => c.Id).ToList());

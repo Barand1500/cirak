@@ -195,6 +195,7 @@ namespace Cirak
                 $"SELECT TOP 20000 p.[Id], {(id == null ? "0" : "o." + id)}, o.{name}, {(price == null ? "0" : "o." + price)}, {(catId == null ? "NULL" : "o." + catId)}, {(catName == null ? "NULL" : "o." + catName)}, {(order == null ? "0" : "o." + order)}, {(quantitative == null ? "0" : "o." + quantitative)} FROM [Options] o INNER JOIN [Product] p ON {join} WHERE {inGroups}",
                 args,
                 60);
+            var categoriesByProduct = raw.OptionCats.ToLookup(c => c.ProductId);
             var n = 0;
             foreach (var r in rows)
             {
@@ -203,9 +204,7 @@ namespace Cirak
                 var cid = J.Int(r[4]);
                 var cname = J.Str(r[5]).Trim();
                 var productId = J.Int(r[0]);
-                var category = raw.OptionCats.Find(c => c.ProductId == productId &&
-                    (c.Key == "c" + cid || (cname.Length > 0 &&
-                        (c.Key == "c" + cname || string.Equals(c.Name.Trim(), cname, StringComparison.OrdinalIgnoreCase)))));
+                var category = SnapshotBuilder.FindOptionCategory(categoriesByProduct[productId], cid, cname);
                 var key = category?.Key ?? (cid > 0 ? "c" + cid : cname.Length > 0 ? "n" + cname : "all");
                 var oid = J.Int(r[1]);
                 raw.Options.Add(new ORow
@@ -213,7 +212,7 @@ namespace Cirak
                     ProductId = productId,
                     Id = oid > 0 ? oid.ToString() : "x" + (++n),
                     Name = optName,
-                    Price = J.Money(r[3]),
+                    Price = J.Money(r[3], signed: true),
                     Quantitative = r[7] is bool flag ? flag : J.Int(r[7]) != 0,
                     CatKey = key,
                     CatName = cname,

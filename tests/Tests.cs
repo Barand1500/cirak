@@ -124,6 +124,9 @@ namespace Cirak.Tests
             var boy = J.D(J.List(pizza["choices"])[0]);
             Eq(string.Join(",", J.List(boy["subs"]).Select(c => J.Str(J.D(c)["name"]))), "KÜÇÜK,ORTA,BÜYÜK", "Choice2 alt seçenekleri Choice1 altına girer");
             var sos = J.D(J.List(pizza["options"])[0]);
+            var nuts = new OCat { Key = "c5", ProductId = 76860, Name = "KURUYEMİŞ", Max = 99 };
+            Eq(SnapshotBuilder.FindOptionCategory(new[] { nuts }, 0, "kuruyemiş")?.Key, "c5", "Turkish category");
+            Eq(SnapshotBuilder.FindOptionCategory(new[] { nuts }, 0, "5")?.Key, "c5", "category id in text");
             Eq(J.Str(sos["name"]), "SOSLAR", "seçenek kategorisi adı OptionCats'ten");
             Eq(J.Int(sos["max"]), 3, "en çok seçim");
             Eq(J.List(sos["items"]).Count, 2, "2 sos");

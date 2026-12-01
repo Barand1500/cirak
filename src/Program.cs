@@ -22,18 +22,23 @@ namespace Cirak
             using (var single = new Mutex(true, @"Local\Cirak.TekKopya", out var first))
             {
                 var owned = first;
+                var installed = Installer.InstalledVersion();
                 if (!owned)
                 {
                     // Daha yeni sürüm indirildiyse eskisini kapatıp yerine geç; değilse çalışanın penceresini aç
-                    var installed = Installer.InstalledVersion();
                     if (!Installer.IsInstalledCopy && installed != null && Installer.MyVersion > installed)
                     {
                         AskQuit(Store.Load().Port);
-                        try { owned = single.WaitOne(TimeSpan.FromSeconds(10)); } catch (AbandonedMutexException) { owned = true; }
+                        try { owned = single.WaitOne(TimeSpan.FromSeconds(15)); } catch (AbandonedMutexException) { owned = true; }
                     }
                     if (!owned)
                     {
-                        if (!background) App.OpenWindow(Store.Load().Port);
+                        if (!background)
+                        {
+                            if (!Installer.IsInstalledCopy && installed != null && Installer.MyVersion > installed)
+                                MessageBox.Show("Çırak kapanamadı. Saatin yanındaki Çırak simgesinden Çıkış yapıp indirilen dosyayı tekrar açın.", "Çırak güncellemesi");
+                            else App.OpenWindow(Store.Load().Port);
+                        }
                         return;
                     }
                 }
@@ -42,14 +47,15 @@ namespace Cirak
                 {
                     try
                     {
-                        Installer.Install();
+                        if (installed == null || Installer.MyVersion >= installed) Installer.Install();
                         single.ReleaseMutex();
                         Process.Start(new ProcessStartInfo(Installer.InstalledExe, "--open") { UseShellExecute = false, WorkingDirectory = Store.Dir });
                         return;
                     }
                     catch
                     {
-                        /* kopyalanamadıysa bulunduğu yerden çalışır */
+                        MessageBox.Show("Çırak kurulumu tamamlanamadı. İndirilen dosyayı tekrar açın.", "Çırak");
+                        return;
                     }
                 }
 

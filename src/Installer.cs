@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using Microsoft.Win32;
 
 namespace Cirak
@@ -36,7 +37,28 @@ namespace Cirak
         public static void Install()
         {
             Directory.CreateDirectory(Store.Dir);
-            File.Copy(CurrentExe, InstalledExe, true);
+            var pending = InstalledExe + ".new";
+            File.Copy(CurrentExe, pending, true);
+            try
+            {
+                for (var attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        if (File.Exists(InstalledExe)) File.Replace(pending, InstalledExe, null);
+                        else File.Move(pending, InstalledExe);
+                        break;
+                    }
+                    catch (IOException) when (attempt < 20)
+                    {
+                        Thread.Sleep(250);
+                    }
+                }
+            }
+            finally
+            {
+                if (File.Exists(pending)) File.Delete(pending);
+            }
             Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Çırak.lnk"));
             Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Çırak.lnk"));
         }
