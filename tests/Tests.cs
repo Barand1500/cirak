@@ -175,6 +175,9 @@ namespace Cirak.Tests
 
         static void WaiterCalls()
         {
+            var existing = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["B-1"] = 0 };
+            var incoming = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["b-1"] = 1 };
+            Eq(SefimCallWriter.Changes(existing, incoming).Keys.Single(), "B-1", "preserves the existing SQL table code spelling");
             var active = SefimCallWriter.ParseCalls(J.Obj(@"{""enabled"":true,""calls"":[{""table"":""b-1"",""status"":2}]}"));
             var current = new Dictionary<string, int> { ["b-1"] = 1, ["b-2"] = 2, ["b-3"] = 0 };
             var changed = SefimCallWriter.Changes(current, active);

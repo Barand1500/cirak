@@ -44,12 +44,13 @@ namespace Cirak
             IReadOnlyDictionary<string, int> current, IReadOnlyDictionary<string, int> active)
         {
             var changes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var call in active)
-                if (!current.TryGetValue(call.Key, out var status) || status != call.Value)
-                    changes.Add(call.Key, call.Value);
             foreach (var row in current)
-                if (row.Value != 0 && !active.ContainsKey(row.Key))
-                    changes.Add(row.Key, 0);
+            {
+                active.TryGetValue(row.Key, out var status);
+                if (row.Value != status) changes.Add(row.Key, status);
+            }
+            foreach (var call in active)
+                if (!current.ContainsKey(call.Key)) changes.Add(call.Key, call.Value);
             return changes;
         }
 
@@ -63,7 +64,12 @@ namespace Cirak
                     var current = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                     using (var select = new SqlCommand("SELECT MASANO, STATUS FROM dbo.TBLSYSCALONLINE WITH (UPDLOCK, HOLDLOCK)", sql, transaction))
                     using (var reader = select.ExecuteReader())
-                        while (reader.Read()) current.Add(reader.GetString(0), reader.GetInt32(1));
+                        while (reader.Read())
+                        {
+                            if (reader.IsDBNull(0)) continue;
+                            var code = reader.GetString(0);
+                            current.Add(code, reader.IsDBNull(1) ? -1 : reader.GetInt32(1));
+                        }
 
                     var changes = Changes(current, active);
                     using (var write = new SqlCommand(@"UPDATE dbo.TBLSYSCALONLINE SET STATUS = @status WHERE MASANO = @table;

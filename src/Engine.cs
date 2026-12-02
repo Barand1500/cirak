@@ -84,11 +84,18 @@ namespace Cirak
             {
                 _nextCallsAt = DateTime.UtcNow.AddSeconds(5);
                 var token = Store.Token;
-                if (token.Length == 0 || !File.Exists(SefimCallWriter.ConnectionPath)) return;
+                if (token.Length == 0) return;
                 var response = await MenuApi.WaiterCalls(Store.ServerUrl, token).ConfigureAwait(false);
                 var calls = SefimCallWriter.ParseCalls(response);
                 // Ignore a response from an account that was changed while the request was in flight.
                 if (Store.Token != token) return;
+                if (!File.Exists(SefimCallWriter.ConnectionPath))
+                {
+                    if (J.Get(response, "enabled") is bool enabled && enabled)
+                        ReportCallProblem("Masa çağrı aktarımı açık. Runner klasöründe syscall-connectionstring.txt bulunamadı.");
+                    else _callProblem = "";
+                    return;
+                }
                 var source = SefimSource.FromFile(SefimCallWriter.ConnectionPath);
                 var changed = SefimCallWriter.Apply(source.Conn, calls);
                 if (_callProblem.Length > 0) Log("ok", "Şefim masa çağrı bağlantısı yeniden kuruldu.");
@@ -99,6 +106,11 @@ namespace Cirak
             {
                 _nextCallsAt = DateTime.UtcNow.AddSeconds(ex.Status == 404 ? 300 : 20);
                 ReportCallProblem("QR menü masa çağrılarına ulaşılamadı.");
+            }
+            catch (System.Data.SqlClient.SqlException ex)
+            {
+                _nextCallsAt = DateTime.UtcNow.AddSeconds(20);
+                ReportCallProblem($"Şefim masa çağrı tablosuna yazılamadı (SQL {ex.Number}). QR_SYSCALL bağlantısını ve tablo izinlerini kontrol edin.");
             }
             catch (Exception)
             {
