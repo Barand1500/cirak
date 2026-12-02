@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml;
 using Microsoft.Win32;
@@ -15,7 +16,7 @@ namespace Cirak
         const string TableSetting = "Feature.CallWaiterTable";
         const string ConnectionSetting = "Feature.CallWaiterTableConnection";
         static readonly Regex Identifier = new Regex(@"\A[\p{L}0-9_-]{1,128}\z", RegexOptions.CultureInvariant);
-        static readonly Regex TableCode = new Regex(@"\A[a-z0-9-]{1,20}\z", RegexOptions.CultureInvariant);
+        static readonly Regex TableCode = new Regex(@"\A[^\x00-\x1f\x7f]{1,20}\z", RegexOptions.CultureInvariant);
 
         public static SqlConnectionStringBuilder ReadTarget(string sourcePath, out string table)
         {
@@ -82,7 +83,9 @@ namespace Cirak
                 active.TryGetValue(row.Key, out var status);
                 var runnerWroteStatus = owned.TryGetValue(row.Key, out var written) && written == row.Value;
                 if (!runnerWroteStatus && (row.Value > 0 || status == 0)) continue;
-                if (row.Value != status) changes.Add(row.Key, status);
+                var targetName = status == 0 ? row.Key : ActiveName(active, row.Key);
+                if (row.Value != status || !string.Equals(row.Key, targetName, StringComparison.Ordinal))
+                    changes.Add(row.Key, status);
                 if (status != 0) nextOwned.Add(row.Key, status);
             }
             foreach (var call in active)
@@ -93,6 +96,9 @@ namespace Cirak
             }
             return changes;
         }
+
+        static string ActiveName(IReadOnlyDictionary<string, int> active, string name) =>
+            active.Keys.FirstOrDefault(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase)) ?? name;
 
         public static int Apply(SqlConnectionStringBuilder connection, string table, IReadOnlyDictionary<string, int> active,
             IReadOnlyDictionary<string, int> owned, out Dictionary<string, int> nextOwned)
@@ -113,14 +119,16 @@ namespace Cirak
                         }
 
                     var changes = Changes(current, active, owned, out nextOwned);
-                    using (var write = new SqlCommand($@"UPDATE {table} SET STATUS = @status WHERE MASANO = @table;
-IF @@ROWCOUNT = 0 INSERT INTO {table} (MASANO, STATUS) VALUES (@table, @status);", sql, transaction))
+                    using (var write = new SqlCommand($@"UPDATE {table} SET MASANO = @target, STATUS = @status WHERE MASANO = @table;
+IF @@ROWCOUNT = 0 INSERT INTO {table} (MASANO, STATUS) VALUES (@target, @status);", sql, transaction))
                     {
                         var tableParam = write.Parameters.Add("@table", SqlDbType.NVarChar, 20);
+                        var targetParam = write.Parameters.Add("@target", SqlDbType.NVarChar, 20);
                         var statusParam = write.Parameters.Add("@status", SqlDbType.Int);
                         foreach (var change in changes)
                         {
                             tableParam.Value = change.Key;
+                            targetParam.Value = change.Value == 0 ? change.Key : ActiveName(active, change.Key);
                             statusParam.Value = change.Value;
                             write.ExecuteNonQuery();
                         }

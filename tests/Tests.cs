@@ -197,6 +197,10 @@ namespace Cirak.Tests
                 True(false, "missing snapshot must not clear calls");
             }
             catch (InvalidDataException) { True(true, "missing snapshot must not clear calls"); }
+            var named = SefimCallWriter.ParseCalls(J.Obj(@"{""enabled"":true,""calls"":[{""table"":""S-1"",""status"":1}]}"));
+            var legacy = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["s-1"] = 1 };
+            Eq(SefimCallWriter.Changes(legacy, named, legacy, out _).Keys.Single(), "s-1", "previous QR row is updated to the actual Sefim spelling");
+            Eq(SefimCallWriter.Changes(legacy, named, new Dictionary<string, int>(), out _).Count, 0, "do not rename an active row owned by another source");
             var target = SefimCallWriter.BuildConnection("Server=pos-test;Initial Catalog=sefim;Integrated Security=true;", "sefim.dbo.TBLSYSCALONLINE", out var table);
             Eq(table, "[sefim].[dbo].[TBLSYSCALONLINE]", "use the configured three-part table name");
             Eq(target.InitialCatalog, "sefim", "preserve the configured call database");
