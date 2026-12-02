@@ -90,19 +90,14 @@ namespace Cirak
                 // Ignore a response from an account that was changed while the request was in flight.
                 if (Store.Token != token) return;
                 if (calls.Count == 0 && Store.WrittenCalls.Count == 0) return;
-                var conn = CurrentConn();
-                if (string.IsNullOrEmpty(conn))
+                var target = SefimCallWriter.ReadTarget(Store.SourcePath, out var table);
+                var targetKey = target.DataSource + "|" + table;
+                var sameTarget = string.Equals(targetKey, Store.CallServer, StringComparison.OrdinalIgnoreCase);
+                var owned = sameTarget ? Store.WrittenCalls : new Dictionary<string, int>();
+                var changed = SefimCallWriter.Apply(target, table, calls, owned, out var nextOwned);
+                if (!sameTarget || owned.Count != nextOwned.Count || owned.Any(row => !nextOwned.TryGetValue(row.Key, out var status) || status != row.Value))
                 {
-                    ReportCallProblem("Şefim bağlantısı olmadan masa çağrıları yazılamaz.");
-                    return;
-                }
-                var target = SefimCallWriter.BuildConnection(conn);
-                var sameServer = string.Equals(target.DataSource, Store.CallServer, StringComparison.OrdinalIgnoreCase);
-                var owned = sameServer ? Store.WrittenCalls : new Dictionary<string, int>();
-                var changed = SefimCallWriter.Apply(target, calls, owned, out var nextOwned);
-                if (!sameServer || owned.Count != nextOwned.Count || owned.Any(row => !nextOwned.TryGetValue(row.Key, out var status) || status != row.Value))
-                {
-                    Store.CallServer = target.DataSource;
+                    Store.CallServer = targetKey;
                     Store.WrittenCalls = nextOwned;
                     Store.Save();
                 }
@@ -115,15 +110,20 @@ namespace Cirak
                 _nextCallsAt = DateTime.UtcNow.AddSeconds(ex.Status == 404 ? 300 : 20);
                 ReportCallProblem("QR menü masa çağrılarına ulaşılamadı.");
             }
+            catch (InvalidDataException ex)
+            {
+                _nextCallsAt = DateTime.UtcNow.AddSeconds(20);
+                ReportCallProblem(ex.Message);
+            }
             catch (System.Data.SqlClient.SqlException ex)
             {
                 _nextCallsAt = DateTime.UtcNow.AddSeconds(20);
-                ReportCallProblem($"Şefim masa çağrı tablosuna yazılamadı (SQL {ex.Number}). SYSCALL bağlantısını ve tablo izinlerini kontrol edin.");
+                ReportCallProblem($"Şefim masa çağrı tablosuna yazılamadı (SQL {ex.Number}). Feature.CallWaiterTableConnection ayarını ve tablo izinlerini kontrol edin.");
             }
             catch (Exception)
             {
                 _nextCallsAt = DateTime.UtcNow.AddSeconds(20);
-                ReportCallProblem("SYSCALL bağlantısı veya TBLSYSCALONLINE tablosu kontrol edilmeli.");
+                ReportCallProblem("Şefim masa çağrı bağlantı ayarları kontrol edilmeli.");
             }
             finally { _callGate.Release(); }
         }

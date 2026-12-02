@@ -197,8 +197,9 @@ namespace Cirak.Tests
                 True(false, "missing snapshot must not clear calls");
             }
             catch (InvalidDataException) { True(true, "missing snapshot must not clear calls"); }
-            var target = SefimCallWriter.BuildConnection("Server=pos-test;Initial Catalog=sefim;Integrated Security=true;");
-            Eq(target.InitialCatalog, "SYSCALL", "target uses the vendor call database");
+            var target = SefimCallWriter.BuildConnection("Server=pos-test;Initial Catalog=sefim;Integrated Security=true;", "sefim.dbo.TBLSYSCALONLINE", out var table);
+            Eq(table, "[sefim].[dbo].[TBLSYSCALONLINE]", "use the configured three-part table name");
+            Eq(target.InitialCatalog, "sefim", "preserve the configured call database");
             Eq(target.DataSource, "pos-test", "preserve the verified SQL server");
             True(target.IntegratedSecurity, "preserve SQL authentication settings");
         }

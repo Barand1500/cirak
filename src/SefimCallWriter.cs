@@ -5,18 +5,51 @@ using System.Data;
 using System.Data.SqlClient;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Xml;
+using Microsoft.Win32;
 
 namespace Cirak
 {
     public static class SefimCallWriter
     {
-        public const string Database = "SYSCALL";
+        const string TableSetting = "Feature.CallWaiterTable";
+        const string ConnectionSetting = "Feature.CallWaiterTableConnection";
+        static readonly Regex Identifier = new Regex(@"\A[\p{L}0-9_-]{1,128}\z", RegexOptions.CultureInvariant);
         static readonly Regex TableCode = new Regex(@"\A[a-z0-9-]{1,20}\z", RegexOptions.CultureInvariant);
 
-        public static SqlConnectionStringBuilder BuildConnection(string connection)
+        public static SqlConnectionStringBuilder ReadTarget(string sourcePath, out string table)
         {
-            var builder = new SqlConnectionStringBuilder(connection);
-            builder.InitialCatalog = Database;
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Vega\VR\Setting"))
+            {
+                var name = key?.GetValue(TableSetting) as string;
+                var connection = key?.GetValue(ConnectionSetting) as string;
+                if (!string.IsNullOrEmpty(sourcePath))
+                {
+                    var config = Path.Combine(Path.GetDirectoryName(sourcePath), "Sef.exe.config");
+                    if (File.Exists(config))
+                    {
+                        var xml = new XmlDocument { XmlResolver = null };
+                        using (var reader = XmlReader.Create(config, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }))
+                            xml.Load(reader);
+                        name = xml.SelectSingleNode($"/configuration/appSettings/add[@key='{TableSetting}']/@value")?.Value ?? name;
+                        connection = xml.SelectSingleNode($"/configuration/appSettings/add[@key='{ConnectionSetting}']/@value")?.Value ?? connection;
+                    }
+                }
+                return BuildConnection(connection, name, out table);
+            }
+        }
+
+        public static SqlConnectionStringBuilder BuildConnection(string connection, string name, out string table)
+        {
+            if (string.IsNullOrWhiteSpace(connection) || string.IsNullOrWhiteSpace(name))
+                throw new InvalidDataException("Şefim masa çağrı ayarları eksik. Feature.CallWaiterTable ve Feature.CallWaiterTableConnection değerlerini kontrol edin.");
+            var parts = name.Trim().Split('.');
+            if (parts.Length != 3 || Array.Exists(parts, part => !Identifier.IsMatch(part)))
+                throw new InvalidDataException("Şefim masa çağrı tablosu veritabanı.şema.tablo biçiminde olmalı.");
+            var builder = new SqlConnectionStringBuilder(connection.Trim());
+            if (string.IsNullOrWhiteSpace(builder.DataSource))
+                throw new InvalidDataException("Şefim masa çağrı bağlantısında SQL sunucusu eksik.");
+            table = string.Join(".", Array.ConvertAll(parts, part => "[" + part + "]"));
             builder.ConnectTimeout = Math.Min(8, builder.ConnectTimeout > 0 ? builder.ConnectTimeout : 8);
             return builder;
         }
@@ -61,7 +94,7 @@ namespace Cirak
             return changes;
         }
 
-        public static int Apply(SqlConnectionStringBuilder connection, IReadOnlyDictionary<string, int> active,
+        public static int Apply(SqlConnectionStringBuilder connection, string table, IReadOnlyDictionary<string, int> active,
             IReadOnlyDictionary<string, int> owned, out Dictionary<string, int> nextOwned)
         {
             using (var sql = new SqlConnection(connection.ConnectionString))
@@ -70,7 +103,7 @@ namespace Cirak
                 using (var transaction = sql.BeginTransaction(IsolationLevel.Serializable))
                 {
                     var current = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                    using (var select = new SqlCommand("SELECT MASANO, STATUS FROM dbo.TBLSYSCALONLINE WITH (UPDLOCK, HOLDLOCK)", sql, transaction))
+                    using (var select = new SqlCommand($"SELECT MASANO, STATUS FROM {table} WITH (UPDLOCK, HOLDLOCK)", sql, transaction))
                     using (var reader = select.ExecuteReader())
                         while (reader.Read())
                         {
@@ -80,8 +113,8 @@ namespace Cirak
                         }
 
                     var changes = Changes(current, active, owned, out nextOwned);
-                    using (var write = new SqlCommand(@"UPDATE dbo.TBLSYSCALONLINE SET STATUS = @status WHERE MASANO = @table;
-IF @@ROWCOUNT = 0 INSERT INTO dbo.TBLSYSCALONLINE (MASANO, STATUS) VALUES (@table, @status);", sql, transaction))
+                    using (var write = new SqlCommand($@"UPDATE {table} SET STATUS = @status WHERE MASANO = @table;
+IF @@ROWCOUNT = 0 INSERT INTO {table} (MASANO, STATUS) VALUES (@table, @status);", sql, transaction))
                     {
                         var tableParam = write.Parameters.Add("@table", SqlDbType.NVarChar, 20);
                         var statusParam = write.Parameters.Add("@status", SqlDbType.Int);
