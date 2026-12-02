@@ -43,6 +43,7 @@ namespace Cirak.Tests
                     Builder();
                     Source();
                     Writer();
+                    WaiterCalls();
                     WindowSecurity().GetAwaiter().GetResult();
                 }
             }
@@ -147,6 +148,33 @@ namespace Cirak.Tests
             Eq(J.Int("  7 "), 7, "nvarchar sıra numarası");
             Eq(Engine.Describe(new Dictionary<string, object> { ["create"] = 2, ["price"] = 1 }), "2 yeni ürün · 1 fiyat", "özet metni");
             Eq(Engine.Describe(new Dictionary<string, object>()), "Değişiklik yok, menü Şefim ile aynı", "boş özet");
+        }
+
+        static void WaiterCalls()
+        {
+            var active = SefimCallWriter.ParseCalls(J.Obj(@"{""enabled"":true,""calls"":[{""table"":""b-1"",""status"":2}]}"));
+            var current = new Dictionary<string, int> { ["b-1"] = 1, ["b-2"] = 2, ["b-3"] = 0 };
+            var changed = SefimCallWriter.Changes(current, active);
+            Eq(changed.Count, 2, "only changed and closed tables are written");
+            Eq(changed["b-1"], 2, "bill is shown");
+            Eq(changed["b-2"], 0, "a closed table is cleared");
+            Eq(SefimCallWriter.Changes(active, new Dictionary<string, int> { ["b-1"] = 1 })["b-1"], 1, "other open call is restored");
+            Eq(SefimCallWriter.Changes(active, active).Count, 0, "repeated poll is idempotent");
+            var off = SefimCallWriter.ParseCalls(J.Obj(@"{""enabled"":false,""calls"":[]}"));
+            Eq(SefimCallWriter.Changes(active, off)["b-1"], 0, "disabling call integration clears existing signal");
+            try
+            {
+                SefimCallWriter.ParseCalls(J.Obj(@"{""enabled"":true}"));
+                True(false, "missing snapshot must not clear calls");
+            }
+            catch (InvalidDataException) { True(true, "missing snapshot must not clear calls"); }
+            try
+            {
+                SefimCallWriter.ValidateConnection("Server=local;Initial Catalog=SYSCALL;Integrated Security=true;");
+                True(false, "shared SQL target refused");
+            }
+            catch (InvalidOperationException) { True(true, "shared SQL target refused"); }
+            True(SefimCallWriter.ValidateConnection("Server=local;Initial Catalog=QR_SYSCALL;Integrated Security=true;").Contains("QR_SYSCALL"), "dedicated SQL target accepted");
         }
 
         static void Writer()

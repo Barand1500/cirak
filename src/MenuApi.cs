@@ -86,6 +86,9 @@ namespace Cirak
         public static Task<Dictionary<string, object>> Orders(string baseUrl, string token) =>
             Send(HttpMethod.Get, baseUrl, "/api/sefim/orders", null, token);
 
+        public static Task<Dictionary<string, object>> WaiterCalls(string baseUrl, string token) =>
+            Send(HttpMethod.Get, baseUrl, "/api/sefim/waiter-calls", null, token);
+
         public static Task<Dictionary<string, object>> OrderResult(string baseUrl, string token, Dictionary<string, object> body) =>
             Post(baseUrl, "/api/sefim/orders/result", body, token);
     }

@@ -35,6 +35,9 @@ namespace Cirak
         readonly SemaphoreSlim _orderGate = new SemaphoreSlim(1, 1);
         volatile bool _ordersOn;
         DateTime _nextOrdersAt = DateTime.MinValue;
+        readonly SemaphoreSlim _callGate = new SemaphoreSlim(1, 1);
+        DateTime _nextCallsAt = DateTime.MinValue;
+        string _callProblem = "";
 
         public DateTime? LastPushAt { get; private set; }
         public DateTime? LastChangeAt { get; private set; }
@@ -68,10 +71,48 @@ namespace Cirak
             {
                 if (DateTime.UtcNow >= _nextAt) _ = TickAsync();
                 if (_ordersOn && DateTime.UtcNow >= _nextOrdersAt) _ = OrdersTickAsync();
+                if (DateTime.UtcNow >= _nextCallsAt) _ = WaiterCallsTickAsync();
             }, null, 1500, 5000);
         }
 
         public void Dispose() => _timer?.Dispose();
+
+        async Task WaiterCallsTickAsync()
+        {
+            if (!await _callGate.WaitAsync(0).ConfigureAwait(false)) return;
+            try
+            {
+                _nextCallsAt = DateTime.UtcNow.AddSeconds(5);
+                var token = Store.Token;
+                if (token.Length == 0 || !File.Exists(SefimCallWriter.ConnectionPath)) return;
+                var response = await MenuApi.WaiterCalls(Store.ServerUrl, token).ConfigureAwait(false);
+                var calls = SefimCallWriter.ParseCalls(response);
+                // Ignore a response from an account that was changed while the request was in flight.
+                if (Store.Token != token) return;
+                var source = SefimSource.FromFile(SefimCallWriter.ConnectionPath);
+                var changed = SefimCallWriter.Apply(source.Conn, calls);
+                if (_callProblem.Length > 0) Log("ok", "Şefim masa çağrı bağlantısı yeniden kuruldu.");
+                _callProblem = "";
+                if (changed > 0) Log("ok", $"Şefim masa çağrıları güncellendi: {changed} masa.");
+            }
+            catch (MenuApi.ApiError ex)
+            {
+                _nextCallsAt = DateTime.UtcNow.AddSeconds(ex.Status == 404 ? 300 : 20);
+                ReportCallProblem("QR menü masa çağrılarına ulaşılamadı.");
+            }
+            catch (Exception)
+            {
+                _nextCallsAt = DateTime.UtcNow.AddSeconds(20);
+                ReportCallProblem("QR_SYSCALL bağlantısı veya TBLSYSCALONLINE tablosu kontrol edilmeli.");
+            }
+            finally { _callGate.Release(); }
+        }
+
+        void ReportCallProblem(string problem)
+        {
+            if (_callProblem != problem) Log("warn", problem);
+            _callProblem = problem;
+        }
 
         // ───────────── günlük ─────────────
         static string LogPath => Path.Combine(Store.Dir, "gunluk.txt");
