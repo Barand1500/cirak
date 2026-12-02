@@ -40,6 +40,7 @@ namespace Cirak.Tests
                 else if (args.Length >= 3 && args[0] == "ui") Ui(args[1], args[2]).GetAwaiter().GetResult();
                 else
                 {
+                    InstallationMigration();
                     Builder();
                     Source();
                     Writer();
@@ -58,6 +59,28 @@ namespace Cirak.Tests
             }
             Console.WriteLine(_fail == 0 ? "Çırak testleri geçti" : $"{_fail} test başarısız");
             return _fail == 0 ? 0 : 1;
+        }
+
+        static void InstallationMigration()
+        {
+            var source = Path.Combine(Store.Dir, "Cirak");
+            var destination = Path.Combine(Store.Dir, "Runner");
+            Directory.CreateDirectory(source);
+            Directory.CreateDirectory(destination);
+            var key = new Store { Token = "paired-key" };
+            File.WriteAllText(Path.Combine(source, "ayarlar.json"), key.TokenProtected);
+            File.WriteAllText(Path.Combine(source, "gunluk.txt"), "old log");
+            File.WriteAllText(Path.Combine(source, "syscall-connectionstring.txt"), "old SQL");
+            File.WriteAllText(Path.Combine(destination, "gunluk.txt"), "new log");
+
+            Installer.CopyLegacyData(source, destination);
+            Installer.CopyLegacyData(source, destination);
+
+            var migrated = new Store { TokenProtected = File.ReadAllText(Path.Combine(destination, "ayarlar.json")) };
+            Eq(migrated.Token, "paired-key", "Runner preserves the protected pairing key");
+            Eq(File.ReadAllText(Path.Combine(destination, "syscall-connectionstring.txt")), "old SQL", "Runner copies the waiter call connection file");
+            Eq(File.ReadAllText(Path.Combine(destination, "gunluk.txt")), "new log", "Runner preserves existing destination files");
+            Eq(Path.GetFileName(Installer.InstalledExe), "Runner.exe", "Runner executable name");
         }
 
         /// <summary>Örnek restoranın (sahadan gelen) Şefim verisi, sadeleştirilmiş.</summary>

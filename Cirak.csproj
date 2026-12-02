@@ -9,13 +9,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <AssemblyName>Cirak</AssemblyName>
+    <AssemblyName>Runner</AssemblyName>
+    <AssemblyTitle>Runner</AssemblyTitle>
     <RootNamespace>Cirak</RootNamespace>
     <ApplicationIcon>assets\cirak.ico</ApplicationIcon>
     <ApplicationManifest>assets\app.manifest</ApplicationManifest>
-    <Version>1.3.3</Version>
-    <FileVersion>1.3.3.0</FileVersion>
-    <AssemblyVersion>1.3.3.0</AssemblyVersion>
+    <Version>1.3.4</Version>
+    <FileVersion>1.3.4.0</FileVersion>
+    <AssemblyVersion>1.3.4.0</AssemblyVersion>
     <Product>Runner</Product>
     <Company>Güzel Teknoloji</Company>
     <Description>Vega Şefim menüsünü QR menüye taşır</Description>

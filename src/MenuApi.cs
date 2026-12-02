@@ -24,7 +24,7 @@ namespace Cirak
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             Http = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };
-            Http.DefaultRequestHeaders.UserAgent.ParseAdd($"Cirak/{App.Version}");
+            Http.DefaultRequestHeaders.UserAgent.ParseAdd($"Runner/{App.Version}");
         }
 
         /// <summary>"menu.ornek.com" → "https://menu.ornek.com"; sondaki "/" ve yol atılır.</summary>

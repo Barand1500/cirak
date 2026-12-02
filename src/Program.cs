@@ -48,8 +48,10 @@ namespace Cirak
                     try
                     {
                         if (installed == null || Installer.MyVersion >= installed) Installer.Install();
+                        var exe = Installer.ExistingExe;
+                        var start = new ProcessStartInfo(exe, "--open") { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) };
                         single.ReleaseMutex();
-                        Process.Start(new ProcessStartInfo(Installer.InstalledExe, "--open") { UseShellExecute = false, WorkingDirectory = Store.Dir });
+                        Process.Start(start);
                         return;
                     }
                     catch
@@ -72,7 +74,8 @@ namespace Cirak
                 }
                 try
                 {
-                    if (Installer.IsInstalledCopy) Installer.SetAutostart(store.Autostart);
+                    Installer.SetAutostart(store.Autostart);
+                    Installer.RemoveLegacyExe();
                 }
                 catch
                 {

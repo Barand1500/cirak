@@ -8,14 +8,17 @@ using System.Text;
 namespace Cirak
 {
     /// <summary>
-    /// Ayarlar: %LOCALAPPDATA%\Cirak\ayarlar.json.
+    /// Ayarlar: %LOCALAPPDATA%\Runner\ayarlar.json.
     /// Şefim bağlantı metni (içinde SQL şifresi var) ve menü anahtarı Windows DPAPI ile yalnızca bu Windows kullanıcısının
     /// açabileceği şekilde şifrelenir; dosyayı başka bilgisayara kopyalamak işe yaramaz.
     /// </summary>
     public sealed class Store
     {
-        /// <summary>Testler CIRAK_DIR ile ayrı klasör kullanır; gerçek kurulum her zaman %LOCALAPPDATA%\Cirak.</summary>
-        public static readonly string Dir = Environment.GetEnvironmentVariable("CIRAK_DIR") is string d && d.Length > 0 ? d : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cirak");
+        /// <summary>Testler CIRAK_DIR ile ayrı klasör kullanır; gerçek kurulum her zaman %LOCALAPPDATA%\Runner.</summary>
+        static readonly string OverrideDir = Environment.GetEnvironmentVariable("CIRAK_DIR");
+        static readonly string LocalAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        public static readonly string Dir = string.IsNullOrEmpty(OverrideDir) ? Path.Combine(LocalAppData, "Runner") : OverrideDir;
+        internal static readonly string LegacyDir = string.IsNullOrEmpty(OverrideDir) ? Path.Combine(LocalAppData, "Cirak") : null;
         static string FilePath => Path.Combine(Dir, "ayarlar.json");
         static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Cirak.v1.Sefim");
         static readonly object Gate = new object();
@@ -80,8 +83,10 @@ namespace Cirak
                 var s = new Store();
                 try
                 {
-                    if (!File.Exists(FilePath)) return s;
-                    var d = J.Obj(File.ReadAllText(FilePath, Encoding.UTF8));
+                    var path = FilePath;
+                    if (!File.Exists(path) && LegacyDir != null && File.Exists(Path.Combine(LegacyDir, "Cirak.exe"))) path = Path.Combine(LegacyDir, "ayarlar.json");
+                    if (!File.Exists(path)) return s;
+                    var d = J.Obj(File.ReadAllText(path, Encoding.UTF8));
                     s.ServerUrl = J.Str(J.Get(d, "server")) is var srv && srv.Length > 0 ? srv : DefaultServer;
                     s.Restaurant = J.Str(J.Get(d, "restaurant"));
                     s.SourceLabel = J.Str(J.Get(d, "sourceLabel"));

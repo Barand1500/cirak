@@ -501,7 +501,7 @@
     $('#srcLabel').textContent = s.source ? s.source.label + (s.source.auto ? ' · her seferinde yeniden okunur' : '') : '';
     $('#autostart').setAttribute('aria-checked', s.autostart ? 'true' : 'false');
     $('#aMenu').textContent = (s.restaurant ? s.restaurant + ' · ' : '') + s.server;
-    $('#aVer').textContent = 'Runner ' + s.version + ' · günlük: %LOCALAPPDATA%\\Cirak\\gunluk.txt';
+    $('#aVer').textContent = 'Runner ' + s.version + ' · günlük: %LOCALAPPDATA%\\Runner\\gunluk.txt';
 
     var log = s.log || [];
     var key = log.length + '|' + (log[0] ? log[0].at + log[0].text : '');

@@ -8,14 +8,17 @@ using Microsoft.Win32;
 namespace Cirak
 {
     /// <summary>
-    /// "Kurulum" yönetici izni istemez: exe kendini %LOCALAPPDATA%\Cirak altına kopyalar,
+    /// "Kurulum" yönetici izni istemez: exe kendini %LOCALAPPDATA%\Runner altına kopyalar,
     /// Başlat menüsü + masaüstü kısayolu açar ve Windows açılınca arka planda başlar.
     /// </summary>
     public static class Installer
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunName = "Cirak";
-        public static string InstalledExe => Path.Combine(Store.Dir, "Cirak.exe");
+        const string RunName = "Runner";
+        const string LegacyRunName = "Cirak";
+        public static string InstalledExe => Path.Combine(Store.Dir, "Runner.exe");
+        static string LegacyExe => Store.LegacyDir == null ? null : Path.Combine(Store.LegacyDir, "Cirak.exe");
+        internal static string ExistingExe => File.Exists(InstalledExe) ? InstalledExe : LegacyExe;
         public static string CurrentExe => Path.GetFullPath(Assembly.GetExecutingAssembly().Location);
         public static bool IsInstalledCopy => string.Equals(CurrentExe, Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase);
 
@@ -23,7 +26,8 @@ namespace Cirak
         {
             try
             {
-                return File.Exists(InstalledExe) ? new Version(FileVersionInfo.GetVersionInfo(InstalledExe).FileVersion ?? "0.0.0.0") : null;
+                var exe = ExistingExe;
+                return File.Exists(exe) ? new Version(FileVersionInfo.GetVersionInfo(exe).FileVersion ?? "0.0.0.0") : null;
             }
             catch
             {
@@ -37,6 +41,7 @@ namespace Cirak
         public static void Install()
         {
             Directory.CreateDirectory(Store.Dir);
+            if (File.Exists(LegacyExe)) CopyLegacyData(Store.LegacyDir, Store.Dir);
             var pending = InstalledExe + ".new";
             File.Copy(CurrentExe, pending, true);
             try
@@ -71,6 +76,37 @@ namespace Cirak
             }
         }
 
+        internal static void CopyLegacyData(string source, string destination)
+        {
+            if (source == null || !Directory.Exists(source)) return;
+            Directory.CreateDirectory(destination);
+            foreach (var name in new[] { "ayarlar.json", "gunluk.txt", "syscall-connectionstring.txt" })
+            {
+                var from = Path.Combine(source, name);
+                var target = Path.Combine(destination, name);
+                if (!File.Exists(from) || File.Exists(target)) continue;
+                var pending = target + ".migration";
+                try
+                {
+                    File.Copy(from, pending, true);
+                    File.Move(pending, target);
+                }
+                finally
+                {
+                    if (File.Exists(pending)) File.Delete(pending);
+                }
+            }
+        }
+
+        internal static void RemoveLegacyExe()
+        {
+            var exe = LegacyExe;
+            if (exe == null) return;
+            try { File.Delete(exe); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
         static bool Shortcut(string path)
         {
             try
@@ -100,13 +136,18 @@ namespace Cirak
             {
                 if (on) k.SetValue(RunName, $"\"{InstalledExe}\" --background");
                 else k.DeleteValue(RunName, false);
+                var legacy = LegacyExe;
+                if (legacy != null && k.GetValue(LegacyRunName) is string command &&
+                    string.Equals(command, $"\"{legacy}\" --background", StringComparison.OrdinalIgnoreCase))
+                    k.DeleteValue(LegacyRunName, false);
             }
         }
 
         public static bool AutostartOn()
         {
             using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
-                return k?.GetValue(RunName) is string v && v.IndexOf("Cirak.exe", StringComparison.OrdinalIgnoreCase) >= 0;
+                return k?.GetValue(RunName) is string command &&
+                    string.Equals(command, $"\"{InstalledExe}\" --background", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Kaldır: başlangıç kaydı ve kısayollar silinir, klasör çıkıştan sonra temizlenir.</summary>
