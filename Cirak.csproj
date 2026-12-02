@@ -14,9 +14,9 @@
     <RootNamespace>Cirak</RootNamespace>
     <ApplicationIcon>assets\cirak.ico</ApplicationIcon>
     <ApplicationManifest>assets\app.manifest</ApplicationManifest>
-    <Version>1.3.5</Version>
-    <FileVersion>1.3.5.0</FileVersion>
-    <AssemblyVersion>1.3.5.0</AssemblyVersion>
+    <Version>1.3.6</Version>
+    <FileVersion>1.3.6.0</FileVersion>
+    <AssemblyVersion>1.3.6.0</AssemblyVersion>
     <Product>Runner</Product>
     <Company>Güzel Teknoloji</Company>
     <Description>Vega Şefim menüsünü QR menüye taşır</Description>

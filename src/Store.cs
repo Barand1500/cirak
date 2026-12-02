@@ -40,6 +40,8 @@ namespace Cirak
         public int SettingsVer;
         public string ServerHash = "";
         public string LocalHash = "";
+        public string CallServer = "";
+        public Dictionary<string, int> WrittenCalls = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         public string Conn
         {
@@ -100,6 +102,12 @@ namespace Cirak
                     s.SettingsVer = J.Int(J.Get(d, "settingsVer"));
                     s.ServerHash = J.Str(J.Get(d, "serverHash"));
                     s.LocalHash = J.Str(J.Get(d, "localHash"));
+                    s.CallServer = J.Str(J.Get(d, "callServer"));
+                    foreach (var call in J.D(J.Get(d, "writtenCalls")))
+                    {
+                        var status = J.Int(call.Value);
+                        if (status == 1 || status == 2) s.WrittenCalls[call.Key] = status;
+                    }
                 }
                 catch
                 {
@@ -128,6 +136,8 @@ namespace Cirak
                     ["settingsVer"] = SettingsVer,
                     ["serverHash"] = ServerHash,
                     ["localHash"] = LocalHash,
+                    ["callServer"] = CallServer,
+                    ["writtenCalls"] = WrittenCalls,
                 });
                 var tmp = FilePath + ".tmp";
                 File.WriteAllText(tmp, json, new UTF8Encoding(false));

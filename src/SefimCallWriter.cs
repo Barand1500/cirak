@@ -10,17 +10,15 @@ namespace Cirak
 {
     public static class SefimCallWriter
     {
-        public const string Database = "QR_SYSCALL";
-        public static string ConnectionPath => Path.Combine(Store.Dir, "syscall-connectionstring.txt");
+        public const string Database = "SYSCALL";
         static readonly Regex TableCode = new Regex(@"\A[a-z0-9-]{1,20}\z", RegexOptions.CultureInvariant);
 
-        public static string ValidateConnection(string connection)
+        public static SqlConnectionStringBuilder BuildConnection(string connection)
         {
             var builder = new SqlConnectionStringBuilder(connection);
-            if (!string.Equals(builder.InitialCatalog, Database, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("The call connection must use QR_SYSCALL.");
+            builder.InitialCatalog = Database;
             builder.ConnectTimeout = Math.Min(8, builder.ConnectTimeout > 0 ? builder.ConnectTimeout : 8);
-            return builder.ConnectionString;
+            return builder;
         }
 
         public static Dictionary<string, int> ParseCalls(Dictionary<string, object> payload)
@@ -41,22 +39,32 @@ namespace Cirak
         }
 
         public static Dictionary<string, int> Changes(
-            IReadOnlyDictionary<string, int> current, IReadOnlyDictionary<string, int> active)
+            IReadOnlyDictionary<string, int> current, IReadOnlyDictionary<string, int> active,
+            IReadOnlyDictionary<string, int> owned, out Dictionary<string, int> nextOwned)
         {
             var changes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            nextOwned = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var row in current)
             {
                 active.TryGetValue(row.Key, out var status);
+                var runnerWroteStatus = owned.TryGetValue(row.Key, out var written) && written == row.Value;
+                if (!runnerWroteStatus && (row.Value > 0 || status == 0)) continue;
                 if (row.Value != status) changes.Add(row.Key, status);
+                if (status != 0) nextOwned.Add(row.Key, status);
             }
             foreach (var call in active)
-                if (!current.ContainsKey(call.Key)) changes.Add(call.Key, call.Value);
+            {
+                if (current.ContainsKey(call.Key)) continue;
+                changes.Add(call.Key, call.Value);
+                nextOwned.Add(call.Key, call.Value);
+            }
             return changes;
         }
 
-        public static int Apply(string connection, IReadOnlyDictionary<string, int> active)
+        public static int Apply(SqlConnectionStringBuilder connection, IReadOnlyDictionary<string, int> active,
+            IReadOnlyDictionary<string, int> owned, out Dictionary<string, int> nextOwned)
         {
-            using (var sql = new SqlConnection(ValidateConnection(connection)))
+            using (var sql = new SqlConnection(connection.ConnectionString))
             {
                 sql.Open();
                 using (var transaction = sql.BeginTransaction(IsolationLevel.Serializable))
@@ -71,7 +79,7 @@ namespace Cirak
                             current.Add(code, reader.IsDBNull(1) ? -1 : reader.GetInt32(1));
                         }
 
-                    var changes = Changes(current, active);
+                    var changes = Changes(current, active, owned, out nextOwned);
                     using (var write = new SqlCommand(@"UPDATE dbo.TBLSYSCALONLINE SET STATUS = @status WHERE MASANO = @table;
 IF @@ROWCOUNT = 0 INSERT INTO dbo.TBLSYSCALONLINE (MASANO, STATUS) VALUES (@table, @status);", sql, transaction))
                     {

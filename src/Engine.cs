@@ -89,15 +89,23 @@ namespace Cirak
                 var calls = SefimCallWriter.ParseCalls(response);
                 // Ignore a response from an account that was changed while the request was in flight.
                 if (Store.Token != token) return;
-                if (!File.Exists(SefimCallWriter.ConnectionPath))
+                if (calls.Count == 0 && Store.WrittenCalls.Count == 0) return;
+                var conn = CurrentConn();
+                if (string.IsNullOrEmpty(conn))
                 {
-                    if (J.Get(response, "enabled") is bool enabled && enabled)
-                        ReportCallProblem("Masa çağrı aktarımı açık. Runner klasöründe syscall-connectionstring.txt bulunamadı.");
-                    else _callProblem = "";
+                    ReportCallProblem("Şefim bağlantısı olmadan masa çağrıları yazılamaz.");
                     return;
                 }
-                var source = SefimSource.FromFile(SefimCallWriter.ConnectionPath);
-                var changed = SefimCallWriter.Apply(source.Conn, calls);
+                var target = SefimCallWriter.BuildConnection(conn);
+                var sameServer = string.Equals(target.DataSource, Store.CallServer, StringComparison.OrdinalIgnoreCase);
+                var owned = sameServer ? Store.WrittenCalls : new Dictionary<string, int>();
+                var changed = SefimCallWriter.Apply(target, calls, owned, out var nextOwned);
+                if (!sameServer || owned.Count != nextOwned.Count || owned.Any(row => !nextOwned.TryGetValue(row.Key, out var status) || status != row.Value))
+                {
+                    Store.CallServer = target.DataSource;
+                    Store.WrittenCalls = nextOwned;
+                    Store.Save();
+                }
                 if (_callProblem.Length > 0) Log("ok", "Şefim masa çağrı bağlantısı yeniden kuruldu.");
                 _callProblem = "";
                 if (changed > 0) Log("ok", $"Şefim masa çağrıları güncellendi: {changed} masa.");
@@ -110,12 +118,12 @@ namespace Cirak
             catch (System.Data.SqlClient.SqlException ex)
             {
                 _nextCallsAt = DateTime.UtcNow.AddSeconds(20);
-                ReportCallProblem($"Şefim masa çağrı tablosuna yazılamadı (SQL {ex.Number}). QR_SYSCALL bağlantısını ve tablo izinlerini kontrol edin.");
+                ReportCallProblem($"Şefim masa çağrı tablosuna yazılamadı (SQL {ex.Number}). SYSCALL bağlantısını ve tablo izinlerini kontrol edin.");
             }
             catch (Exception)
             {
                 _nextCallsAt = DateTime.UtcNow.AddSeconds(20);
-                ReportCallProblem("QR_SYSCALL bağlantısı veya TBLSYSCALONLINE tablosu kontrol edilmeli.");
+                ReportCallProblem("SYSCALL bağlantısı veya TBLSYSCALONLINE tablosu kontrol edilmeli.");
             }
             finally { _callGate.Release(); }
         }
