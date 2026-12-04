@@ -8,9 +8,9 @@ namespace Cirak
 {
     // Şefim satırları (SQL'den okunmuş, sade hali)
     public sealed class PRow { public int Id; public string Name = ""; public string Group = ""; public double Price; public double Vat; public string Code = ""; public int Order; }
-    public sealed class CRow { public int Id; public int ProductId; public int Choice1Id; public string Name = ""; public double Price; public int Order; }
+    public sealed class CRow { public int Id; public int ProductId; public int Choice1Id; public string Name = ""; public double Price; public int Order; public bool IsDefault; }
     public sealed class OCat { public string Key = ""; public int ProductId; public string Name = ""; public int Min; public int Max; public int Order; }
-    public sealed class ORow { public string Id = ""; public int ProductId; public string CatKey = ""; public string CatName = ""; public bool Quantitative; public string Name = ""; public double Price; public int Order; }
+    public sealed class ORow { public string Id = ""; public int ProductId; public string CatKey = ""; public string CatName = ""; public bool Quantitative; public string Name = ""; public double Price; public int Order; public bool IsDefault; }
     public sealed class TGRow { public int Id; public string Name = ""; public string Prefix = ""; public int Count; }
     public sealed class TRow { public int T; public int ProductId; public int C1; public int C2; public double P; }
 
@@ -51,8 +51,19 @@ namespace Cirak
             return allGroups.Where(g => !IsSystemGroup(g)).Distinct(StringComparer.Ordinal).ToList();
         }
 
-        static Dictionary<string, object> Item(int id, string name, double price, int order) =>
-            new Dictionary<string, object> { ["id"] = id, ["name"] = name, ["price"] = price, ["order"] = order };
+        static Dictionary<string, object> Item(object id, string name, double price, int order, bool isDefault)
+        {
+            var row = new Dictionary<string, object> { ["id"] = id, ["name"] = name, ["price"] = price, ["order"] = order };
+            if (isDefault) row["isDefault"] = true;
+            return row;
+        }
+
+        static Dictionary<string, object> LooseOption(ORow option)
+        {
+            var row = Item(option.Id, option.Name.Trim(), option.Price, option.Order, option.IsDefault);
+            row["quantitative"] = option.Quantitative;
+            return row;
+        }
 
         static readonly System.Globalization.CompareInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
 
@@ -88,9 +99,9 @@ namespace Cirak
                     foreach (var c in c1s)
                     {
                         var subs = c2ByChoice.TryGetValue(c.Id, out var c2s)
-                            ? c2s.Where(x => x.ProductId == 0 || x.ProductId == p.Id).Select(x => (object)Item(x.Id, x.Name.Trim(), x.Price, x.Order)).ToList()
+                            ? c2s.Where(x => x.ProductId == 0 || x.ProductId == p.Id).Select(x => (object)Item(x.Id, x.Name.Trim(), x.Price, x.Order, x.IsDefault)).ToList()
                             : new List<object>();
-                        var it = Item(c.Id, c.Name.Trim(), c.Price, c.Order);
+                        var it = Item(c.Id, c.Name.Trim(), c.Price, c.Order, c.IsDefault);
                         it["subs"] = subs;
                         choices.Add(it);
                     }
@@ -112,7 +123,7 @@ namespace Cirak
                             ["max"] = meta?.Max ?? 0,
                             ["order"] = meta?.Order ?? 0,
                             ["items"] = cat.OrderBy(o => o.Order).ThenBy(o => o.Id, StringComparer.Ordinal)
-                                .Select(o => (object)new Dictionary<string, object> { ["id"] = o.Id, ["name"] = o.Name.Trim(), ["price"] = o.Price, ["quantitative"] = o.Quantitative, ["order"] = o.Order })
+                                .Select(o => (object)LooseOption(o))
                                 .ToList(),
                         });
                     }

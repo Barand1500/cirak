@@ -137,6 +137,15 @@ namespace Cirak.Tests
             Eq(string.Join(",", SnapshotBuilder.WantedGroups(new[] { "$A", "B", "[R]C", "D" }, null)), "B,D", "varsayılan: sistem grupları hariç");
             Eq(string.Join(",", SnapshotBuilder.WantedGroups(new[] { "$A", "B" }, new List<string> { "$A" })), "$A", "panel seçimi geçerli");
 
+            var withDefaults = Sample();
+            withDefaults.Choice1.First(x => x.Id == 1044).IsDefault = true;
+            withDefaults.Choice2.First(x => x.Id == 2).IsDefault = true;
+            withDefaults.Options[0].IsDefault = true;
+            var marked = J.List(SnapshotBuilder.Build(withDefaults)["products"]).Select(J.D).First(p => J.Int(p["id"]) == 76857);
+            var markedChoice = J.D(J.List(marked["choices"])[0]);
+            var markedSub = J.D(J.List(markedChoice["subs"])[1]);
+            var markedExtra = J.D(J.List(J.D(J.List(marked["options"])[0])["items"])[0]);
+            True(J.Bool(markedChoice["isDefault"]) && J.Bool(markedSub["isDefault"]) && J.Bool(markedExtra["isDefault"]), "all three default selection flags reach the snapshot");
             var snap = SnapshotBuilder.Build(Sample());
             var json = J.Ser(snap);
             var products = J.List(snap["products"]).Select(J.D).ToList();

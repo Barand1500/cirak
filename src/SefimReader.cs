@@ -86,6 +86,11 @@ namespace Cirak
             return c == null ? fallback : alias + "." + c;
         }
 
+        string DefaultOptionColumn(string table, string alias) =>
+            ColOr(table, alias, "NULL", "IsDefault", "DefaultSelected", "IsDefaultSelected", "DefaultSelection", "Default");
+
+        static bool IsDefaultOption(object value) => value is bool flag ? flag : J.Int(value) == 1;
+
         public List<KeyValuePair<string, int>> Groups()
         {
             if (Col("Product", "ProductGroup") == null) throw new SefimSource.SourceError("Bu bir Şefim veritabanına benzemiyor (ürün tablosu yok).");
@@ -132,16 +137,16 @@ namespace Cirak
             // Porsiyonlar
             if (Col("Choice1", "Id") != null && Col("Choice1", "ProductId") != null && Col("Choice1", "Name") != null)
                 raw.Choice1 = Rows(
-                    $"SELECT c.[Id], c.[ProductId], c.[Name], {ColOr("Choice1", "c", "0", "Price")}, {ColOr("Choice1", "c", "0", "Order")} FROM [Choice1] c INNER JOIN [Product] p ON p.[Id] = c.[ProductId] WHERE {inGroups}",
+                    $"SELECT c.[Id], c.[ProductId], c.[Name], {ColOr("Choice1", "c", "0", "Price")}, {ColOr("Choice1", "c", "0", "Order")}, {DefaultOptionColumn("Choice1", "c")} FROM [Choice1] c INNER JOIN [Product] p ON p.[Id] = c.[ProductId] WHERE {inGroups}",
                     args)
-                    .Select(r => new CRow { Id = J.Int(r[0]), ProductId = J.Int(r[1]), Name = J.Str(r[2]), Price = J.Money(r[3]), Order = J.Int(r[4]) })
+                    .Select(r => new CRow { Id = J.Int(r[0]), ProductId = J.Int(r[1]), Name = J.Str(r[2]), Price = J.Money(r[3]), Order = J.Int(r[4]), IsDefault = IsDefaultOption(r[5]) })
                     .Where(c => c.Id > 0 && c.Name.Trim().Length > 0)
                     .ToList();
             if (Col("Choice2", "Id") != null && Col("Choice2", "Choice1Id") != null && Col("Choice2", "Name") != null && Col("Choice2", "ProductId") != null)
                 raw.Choice2 = Rows(
-                    $"SELECT c.[Id], c.[ProductId], c.[Choice1Id], c.[Name], {ColOr("Choice2", "c", "0", "Price")}, {ColOr("Choice2", "c", "0", "Order")} FROM [Choice2] c INNER JOIN [Product] p ON p.[Id] = c.[ProductId] WHERE {inGroups}",
+                    $"SELECT c.[Id], c.[ProductId], c.[Choice1Id], c.[Name], {ColOr("Choice2", "c", "0", "Price")}, {ColOr("Choice2", "c", "0", "Order")}, {DefaultOptionColumn("Choice2", "c")} FROM [Choice2] c INNER JOIN [Product] p ON p.[Id] = c.[ProductId] WHERE {inGroups}",
                     args)
-                    .Select(r => new CRow { Id = J.Int(r[0]), ProductId = J.Int(r[1]), Choice1Id = J.Int(r[2]), Name = J.Str(r[3]), Price = J.Money(r[4], signed: true), Order = J.Int(r[5]) })
+                    .Select(r => new CRow { Id = J.Int(r[0]), ProductId = J.Int(r[1]), Choice1Id = J.Int(r[2]), Name = J.Str(r[3]), Price = J.Money(r[4], signed: true), Order = J.Int(r[5]), IsDefault = IsDefaultOption(r[6]) })
                     .Where(c => c.Id > 0 && c.Name.Trim().Length > 0)
                     .ToList();
 
@@ -192,7 +197,7 @@ namespace Cirak
             }
             var join = pid != null ? $"p.[Id] = o.{pid}" : $"p.[ProductName] = o.{pname}";
             var rows = Rows(
-                $"SELECT TOP 20000 p.[Id], {(id == null ? "0" : "o." + id)}, o.{name}, {(price == null ? "0" : "o." + price)}, {(catId == null ? "NULL" : "o." + catId)}, {(catName == null ? "NULL" : "o." + catName)}, {(order == null ? "0" : "o." + order)}, {(quantitative == null ? "0" : "o." + quantitative)} FROM [Options] o INNER JOIN [Product] p ON {join} WHERE {inGroups}",
+                $"SELECT TOP 20000 p.[Id], {(id == null ? "0" : "o." + id)}, o.{name}, {(price == null ? "0" : "o." + price)}, {(catId == null ? "NULL" : "o." + catId)}, {(catName == null ? "NULL" : "o." + catName)}, {(order == null ? "0" : "o." + order)}, {(quantitative == null ? "0" : "o." + quantitative)}, {DefaultOptionColumn("Options", "o")} FROM [Options] o INNER JOIN [Product] p ON {join} WHERE {inGroups}",
                 args,
                 60);
             var categoriesByProduct = raw.OptionCats.ToLookup(c => c.ProductId);
@@ -213,6 +218,7 @@ namespace Cirak
                     Id = oid > 0 ? oid.ToString() : "x" + (++n),
                     Name = optName,
                     Price = J.Money(r[3], signed: true),
+                    IsDefault = IsDefaultOption(r[8]),
                     Quantitative = r[7] is bool flag ? flag : J.Int(r[7]) != 0,
                     CatKey = key,
                     CatName = cname,
